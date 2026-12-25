@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Clinician registration · {{ PLATFORM_NAME }}{% endblock %}
+
+{% block content %}
+<section class="auth-wrap">
+  <div class="container" style="max-width:700px">
+    <div class="auth-card">
+      <span class="badge badge-blue mb-1">For clinicians</span>
+      <h1>Register to join a clinic</h1>
+      <p class="muted">
+        Choose your clinic, pick a login ID and password. The clinic administrator must approve your registration
+        before you can sign in — you'll receive an email when a decision is made.
+      </p>
+
+      {% if form.non_field_errors %}
+      <div class="alert alert-error mb-2"><span class="alert-icon">!</span><div>{{ form.non_field_errors }}</div></div>
+      {% endif %}
+
+      <form method="post" novalidate>
+        {% csrf_token %}
+        <div class="form-grid">
+          <div class="field span-2 {% if form.full_name.errors %}field-error{% endif %}">
+            <label for="{{ form.full_name.id_for_label }}">{{ form.full_name.label }}<span class="req">*</span></label>
+            {{ form.full_name }}
+            {{ form.full_name.errors }}
+          </div>
+
+          <div class="field {% if form.email.errors %}field-error{% endif %}">
+            <label for="{{ form.email.id_for_label }}">{{ form.email.label }}<span class="req">*</span></label>
+            {{ form.email }}
+            {{ form.email.errors }}
+          </div>
+          <div class="field {% if form.phone.errors %}field-error{% endif %}">
+            <label for="{{ form.phone.id_for_label }}">{{ form.phone.label }}<span class="req">*</span></label>
+            {{ form.phone }}
+            {{ form.phone.errors }}
+          </div>
+
+          <div class="field {% if form.clinic.errors %}field-error{% endif %}">
+            <label for="{{ form.clinic.id_for_label }}">{{ form.clinic.label }}<span class="req">*</span></label>
+            {{ form.clinic }}
+            {{ form.clinic.errors }}
+          </div>
+          <div class="field {% if form.specialization.errors %}field-error{% endif %}">
+            <label for="{{ form.specialization.id_for_label }}">{{ form.specialization.label }}</label>
+            {{ form.specialization }}
+            {{ form.specialization.errors }}
+          </div>
+
+          <div class="field span-2 {% if form.login_id.errors %}field-error{% endif %}">
+            <label for="{{ form.login_id.id_for_label }}">{{ form.login_id.label }}<span class="req">*</span></label>
+            {{ form.login_id }}
+            {% if form.login_id.help_text %}<div class="helptext">{{ form.login_id.help_text }}</div>{% endif %}
+            {{ form.login_id.errors }}
+          </div>
+
+          <div class="field {% if form.password1.errors %}field-error{% endif %}">
+            <label for="{{ form.password1.id_for_label }}">{{ form.password1.label }}<span class="req">*</span></label>
+            {{ form.password1 }}
+            {% if form.password1.help_text %}<div class="helptext">{{ form.password1.help_text }}</div>{% endif %}
+            {{ form.password1.errors }}
+          </div>
+          <div class="field {% if form.password2.errors %}field-error{% endif %}">
+            <label for="{{ form.password2.id_for_label }}">{{ form.password2.label }}<span class="req">*</span></label>
+            {{ form.password2 }}
+            {{ form.password2.errors }}
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button class="btn btn-primary btn-lg" type="submit">Submit for approval</button>
+          <a class="btn btn-outline btn-lg" href="{% url 'core:home' %}">Cancel</a>
+        </div>
+      </form>
+
+      <div class="auth-alt">Already approved? <a href="{% url 'accounts:login' %}">Sign in</a></div>
+    </div>
+  </div>
+</section>
+{% endblock %}

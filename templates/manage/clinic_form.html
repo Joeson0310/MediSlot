@@ -1,0 +1,111 @@
+{% extends "manage/base_manage.html" %}
+{% block title %}{% if clinic %}Edit {{ clinic.name }}{% else %}New clinic{% endif %} · Administration · {{ PLATFORM_NAME }}{% endblock %}
+
+{% block content %}
+<section class="section-tight" style="padding-top:28px">
+  <div class="container container-narrow">
+    <div class="small mb-2"><a href="{% url 'manage:clinics' %}">← All clinics</a></div>
+    <div class="mb-3">
+      <h1 style="font-size:clamp(1.5rem,2.6vw,1.95rem)">{% if clinic %}Edit {{ clinic.name }}{% else %}Create a clinic{% endif %}</h1>
+      <p class="muted mb-0">
+        {% if clinic %}
+          Changes to working hours or slot length apply to future bookings immediately. Existing appointments are not moved.
+        {% else %}
+          Set the clinic's name, location, opening hours and slot length. You can change everything later.
+        {% endif %}
+      </p>
+    </div>
+
+    <div class="card card-pad">
+      {% if form.non_field_errors %}
+      <div class="alert alert-error form-error-summary"><span class="alert-icon">!</span><div>{{ form.non_field_errors }}</div></div>
+      {% endif %}
+
+      <form method="post" action="{% if clinic %}{% url 'manage:clinic_edit' clinic.pk %}{% else %}{% url 'manage:clinic_new' %}{% endif %}" novalidate>
+        {% csrf_token %}
+
+        <h2 style="font-size:1rem;margin-bottom:12px">Clinic details</h2>
+        <div class="form-grid">
+          <div class="field span-2 {% if form.name.errors %}field-error{% endif %}">
+            <label for="{{ form.name.id_for_label }}">{{ form.name.label }}<span class="req">*</span></label>
+            {{ form.name }}
+            {{ form.name.errors }}
+          </div>
+          <div class="field span-2 {% if form.address.errors %}field-error{% endif %}">
+            <label for="{{ form.address.id_for_label }}">{{ form.address.label }}</label>
+            {{ form.address }}
+            {{ form.address.errors }}
+          </div>
+          <div class="field {% if form.phone.errors %}field-error{% endif %}">
+            <label for="{{ form.phone.id_for_label }}">{{ form.phone.label }}</label>
+            {{ form.phone }}
+            {{ form.phone.errors }}
+          </div>
+          <div class="field {% if form.email.errors %}field-error{% endif %}">
+            <label for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+            {{ form.email }}
+            {{ form.email.errors }}
+          </div>
+        </div>
+
+        <hr class="divider">
+
+        <h2 style="font-size:1rem;margin-bottom:12px">Opening hours &amp; slots</h2>
+        <div class="form-grid">
+          <div class="field {% if form.opening_time.errors %}field-error{% endif %}">
+            <label for="{{ form.opening_time.id_for_label }}">{{ form.opening_time.label }}<span class="req">*</span></label>
+            {{ form.opening_time }}
+            {{ form.opening_time.errors }}
+          </div>
+          <div class="field {% if form.closing_time.errors %}field-error{% endif %}">
+            <label for="{{ form.closing_time.id_for_label }}">{{ form.closing_time.label }}<span class="req">*</span></label>
+            {{ form.closing_time }}
+            {{ form.closing_time.errors }}
+          </div>
+          <div class="field {% if form.slot_minutes.errors %}field-error{% endif %}">
+            <label for="{{ form.slot_minutes.id_for_label }}">{{ form.slot_minutes.label }}<span class="req">*</span></label>
+            {{ form.slot_minutes }}
+            {% if form.slot_minutes.help_text %}<div class="helptext">{{ form.slot_minutes.help_text }}</div>{% endif %}
+            {{ form.slot_minutes.errors }}
+          </div>
+          <div class="field {% if form.max_advance_days.errors %}field-error{% endif %}">
+            <label for="{{ form.max_advance_days.id_for_label }}">{{ form.max_advance_days.label }}<span class="req">*</span></label>
+            {{ form.max_advance_days }}
+            {% if form.max_advance_days.help_text %}<div class="helptext">{{ form.max_advance_days.help_text }}</div>{% endif %}
+            {{ form.max_advance_days.errors }}
+          </div>
+          <div class="field span-2 {% if form.working_days.errors %}field-error{% endif %}">
+            <span class="field-label">{{ form.working_days.label }}<span class="req">*</span></span>
+            {{ form.working_days }}
+            <div class="helptext">Patients can only book on these days.</div>
+            {{ form.working_days.errors }}
+          </div>
+        </div>
+
+        <hr class="divider">
+
+        <h2 style="font-size:1rem;margin-bottom:12px">Audit digest &amp; availability</h2>
+        <div class="field {% if form.audit_recipients.errors %}field-error{% endif %}">
+          <label for="{{ form.audit_recipients.id_for_label }}">{{ form.audit_recipients.label }}</label>
+          {{ form.audit_recipients }}
+          {% if form.audit_recipients.help_text %}<div class="helptext">{{ form.audit_recipients.help_text }}</div>{% endif %}
+          {{ form.audit_recipients.errors }}
+        </div>
+
+        <div class="field" style="margin-bottom:8px">
+          <label for="{{ form.is_active.id_for_label }}" style="display:inline-flex;align-items:center;gap:9px;cursor:pointer">
+            {{ form.is_active }}
+            <span>{{ form.is_active.label }} — show this clinic on the public site and accept new bookings</span>
+          </label>
+          {{ form.is_active.errors }}
+        </div>
+
+        <div class="form-actions" style="margin-top:20px">
+          <button class="btn btn-primary btn-lg" type="submit">{% if clinic %}Save changes{% else %}Create clinic{% endif %}</button>
+          <a class="btn btn-outline btn-lg" href="{% url 'manage:clinics' %}">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</section>
+{% endblock %}

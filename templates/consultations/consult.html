@@ -1,0 +1,98 @@
+{% extends "consultations/base_portal.html" %}
+{% block title %}Consultation · {{ appointment.patient_name }} · {{ PLATFORM_NAME }}{% endblock %}
+
+{% block content %}
+<section class="section-tight" style="padding-top:28px">
+  <div class="container">
+    <div class="small mb-2"><a href="{% url 'clinician:dashboard' %}">← Back to today's clinic</a></div>
+    <div class="grid grid-sidebar">
+      <div class="stack">
+        <div class="mb-1">
+          <span class="eyebrow"><span class="eyebrow-dot"></span> Consultation · {{ appointment.reference }}</span>
+          <h1 style="font-size:clamp(1.5rem,2.6vw,1.95rem);margin-top:8px">Record consultation for {{ appointment.patient_name }}</h1>
+          <p class="muted mb-0">
+            Checked in at {{ appointment.checked_in_at|date:"h:i A" }}. Saving the consultation marks the appointment as
+            completed and immediately emails the PDF copy to the patient.
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Prescription, advice &amp; notes</h2>
+            <span class="pill">{{ appointment.clinic.slot_minutes }}-minute appointment</span>
+          </div>
+          <div class="card-body">
+            {% if form.non_field_errors %}
+            <div class="alert alert-error form-error-summary"><span class="alert-icon">!</span><div>{{ form.non_field_errors }}</div></div>
+            {% endif %}
+
+            <form method="post" action="{% url 'clinician:consult' appointment.pk %}" novalidate
+                  data-confirm="Save this consultation and send the patient their PDF copy? Once saved, the consultation cannot be edited.">
+              {% csrf_token %}
+
+              <div class="field {% if form.prescription.errors %}field-error{% endif %}">
+                <label for="{{ form.prescription.id_for_label }}">{{ form.prescription.label }}<span class="req">*</span></label>
+                {{ form.prescription }}
+                <div class="helptext">{{ form.prescription.help_text }}</div>
+                {{ form.prescription.errors }}
+              </div>
+
+              <div class="field {% if form.advice.errors %}field-error{% endif %}">
+                <label for="{{ form.advice.id_for_label }}">{{ form.advice.label }}<span class="optional">optional</span></label>
+                {{ form.advice }}
+                {{ form.advice.errors }}
+              </div>
+
+              <div class="field {% if form.notes.errors %}field-error{% endif %}">
+                <label for="{{ form.notes.id_for_label }}">{{ form.notes.label }}<span class="optional">optional</span></label>
+                {{ form.notes }}
+                {{ form.notes.errors }}
+              </div>
+
+              <div class="alert alert-info mb-2">
+                <span class="alert-icon">i</span>
+                <div>
+                  When you save, the patient's PDF copy is emailed to <strong>{{ appointment.email }}</strong> and an SMS
+                  with a download link is sent to <strong>{{ appointment.mobile }}</strong>. The consultation is also
+                  listed in your session report at the end of your shift.
+                </div>
+              </div>
+
+              <div class="form-actions">
+                <button class="btn btn-primary btn-lg" type="submit">Save consultation &amp; send PDF to patient</button>
+                <a class="btn btn-outline btn-lg" href="{% url 'clinician:dashboard' %}">Cancel</a>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <aside class="stack">
+        <div class="card card-pad">
+          <h2 style="font-size:1.05rem">Patient</h2>
+          <dl class="kv mt-2">
+            <dt>Name</dt><dd>{{ appointment.patient_name }}</dd>
+            <dt>Reference</dt><dd class="mono">{{ appointment.reference }}</dd>
+            <dt>Scheduled</dt><dd>{{ appointment.scheduled_at|date:"D, d M Y · h:i A" }}</dd>
+            <dt>Checked in</dt><dd>{{ appointment.checked_in_at|date:"h:i A" }}</dd>
+            <dt>Age</dt><dd>{% if appointment.age is not None %}{{ appointment.age }} years{% else %}—{% endif %}</dd>
+            <dt>Gender</dt><dd>{{ appointment.get_gender_display|default:"—" }}</dd>
+            <dt>Mobile</dt><dd>{{ appointment.mobile }}</dd>
+            <dt>Email</dt><dd>{{ appointment.email }}</dd>
+            <dt>Reason for visit</dt><dd>{{ appointment.reason|default:"—" }}</dd>
+          </dl>
+        </div>
+
+        <div class="callout callout-warn">
+          <strong>Before you save</strong>
+          <p class="small mb-0" style="margin-top:6px">
+            A consultation can't be edited after saving. Double-check medicine names, strengths, doses and durations.
+            If the patient's copy email fails, it is retried automatically and you can still download the PDF from the
+            consultation page.
+          </p>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+{% endblock %}

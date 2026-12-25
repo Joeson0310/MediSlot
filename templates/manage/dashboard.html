@@ -1,0 +1,265 @@
+{% extends "manage/base_manage.html" %}
+{% block title %}Dashboard · Administration · {{ PLATFORM_NAME }}{% endblock %}
+
+{% block content %}
+<section class="section-tight" style="padding-top:28px">
+  <div class="container">
+    <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-end" class="mb-3">
+      <div>
+        <span class="eyebrow" style="margin-bottom:10px"><span class="eyebrow-dot"></span> Administration</span>
+        <h1 style="font-size:clamp(1.6rem,2.8vw,2.1rem);margin-top:8px">Platform overview</h1>
+        <p class="muted mb-0">Clinics, clinician approvals, today's appointments and the audit digest — all in one place.</p>
+      </div>
+      <div class="btn-row">
+        <a class="btn btn-outline" href="{% url 'manage:clinician_new' %}">Add clinician</a>
+        <a class="btn btn-primary" href="{% url 'manage:clinic_new' %}">New clinic</a>
+      </div>
+    </div>
+
+    <div class="stat-grid mb-3">
+      <div class="stat is-teal">
+        <div class="label">Clinics</div>
+        <div class="value">{{ stats.clinics_active }} <span class="small muted" style="font-weight:600">/ {{ stats.clinics }}</span></div>
+        <div class="hint">Active clinics taking bookings</div>
+      </div>
+      <div class="stat">
+        <div class="label">Approved clinicians</div>
+        <div class="value">{{ stats.clinicians_approved }}</div>
+        <div class="hint">{{ stats.clinicians_pending }} awaiting approval</div>
+      </div>
+      <div class="stat">
+        <div class="label">Appointments today</div>
+        <div class="value">{{ stats.appointments_today }}</div>
+        <div class="hint">Across all clinics</div>
+      </div>
+      <div class="stat {% if stats.audit_pending %}is-teal{% endif %}">
+        <div class="label">Audit events awaiting digest</div>
+        <div class="value">{{ stats.audit_pending }}</div>
+        <div class="hint">Receiving the next {{ audit_interval_minutes }}-minute digest</div>
+      </div>
+    </div>
+
+    <div class="grid grid-sidebar">
+      <div class="stack">
+        <!-- Audit digest -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Audit digest</h2>
+              <div class="small muted">Emailed every {{ audit_interval_minutes }} minutes (4 hours) per clinic and for platform-level events</div>
+            </div>
+            <span class="badge badge-teal">{{ stats.audit_pending }} pending</span>
+          </div>
+          <div class="card-body">
+            <p class="small muted">
+              Each clinic's new events are emailed to that clinic's audit recipients plus every administrator.
+              Once delivered, events mark themselves digested: they leave the in-app log immediately and are
+              deleted from the database by the next purge run.
+            </p>
+            <div class="table-wrap mt-2">
+              <table class="table">
+                <thead>
+                  <tr><th>Clinic</th><th>Audit recipients</th><th>Last digest</th><th>Next digest</th></tr>
+                </thead>
+                <tbody>
+                  {% for clinic in clinics %}
+                  <tr>
+                    <td>
+                      <div class="cell-main">{{ clinic.name }}</div>
+                      {% if not clinic.is_active %}<span class="badge badge-gray">Inactive</span>{% endif %}
+                    </td>
+                    <td class="small">
+                      {% if clinic.audit_recipient_list %}
+                        {% for addr in clinic.audit_recipient_list %}<div>{{ addr }}</div>{% endfor %}
+                      {% else %}
+                        <span class="muted">Administrators only</span>
+                      {% endif %}
+                    </td>
+                    <td class="small nowrap">{% if clinic.last_digest_at %}{{ clinic.last_digest_at|date:"d M · H:i" }}{% else %}<span class="muted">Never</span>{% endif %}</td>
+                    <td class="small nowrap">{% if clinic.next_digest <= now %}<span class="badge badge-amber">Due now</span>{% else %}{{ clinic.next_digest|date:"d M · H:i" }}{% endif %}</td>
+                  </tr>
+                  {% empty %}
+                  <tr><td colspan="4"><div class="empty-state">No clinics yet. <a href="{% url 'manage:clinic_new' %}">Create the first clinic</a>.</div></td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            {% if stats.audit_pending %}
+            <div class="alert alert-info mt-2">
+              <span class="alert-icon">i</span>
+              <div>Platform-level events (administrator sign-ins, clinic changes) go in a separate platform digest addressed to administrator emails.</div>
+            </div>
+            {% endif %}
+          </div>
+          <div class="card-foot" style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center">
+            <span>Scheduler job <span class="mono">send_audit_digests</span> runs this automatically; use the button to send now.</span>
+            <div class="btn-row">
+              <a class="btn btn-outline btn-sm" href="{% url 'manage:audit' %}">Open audit log</a>
+              <form method="post" action="{% url 'manage:audit_send_now' %}" data-confirm="Send all pending audit digests now? Delivered events will leave the in-app log immediately.">
+                {% csrf_token %}
+                <button class="btn btn-primary btn-sm" type="submit">Send digests now</button>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <!-- Clinics -->
+        <div class="card">
+          <div class="card-head">
+            <h2>Clinics</h2>
+            <a class="btn btn-outline btn-sm" href="{% url 'manage:clinic_new' %}">New clinic</a>
+          </div>
+          <div class="card-body">
+            {% if clinics %}
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr><th>Clinic</th><th>Hours &amp; slots</th><th>Clinicians</th><th>Today</th><th></th></tr>
+                </thead>
+                <tbody>
+                  {% for clinic in clinics %}
+                  <tr>
+                    <td>
+                      <div class="cell-main">{{ clinic.name }}</div>
+                      <div class="cell-sub">{{ clinic.working_days_display }} · bookable {{ clinic.max_advance_days }} days ahead</div>
+                      {% if clinic.is_active %}<span class="badge badge-green">Active</span>{% else %}<span class="badge badge-gray">Inactive</span>{% endif %}
+                    </td>
+                    <td class="small">{{ clinic.hours_display }}<div class="cell-sub">{{ clinic.slot_minutes }}-minute slots</div></td>
+                    <td class="small">
+                      {{ clinic.approved_count }} approved
+                      {% if clinic.pending_count %}<div class="cell-sub"><span class="badge badge-amber">{{ clinic.pending_count }} pending</span></div>{% endif %}
+                    </td>
+                    <td class="small">{{ clinic.today_count }} appointment{{ clinic.today_count|pluralize }}</td>
+                    <td class="actions">
+                      <a class="btn btn-outline btn-sm" href="{% url 'manage:clinic_edit' clinic.pk %}">Edit</a>
+                    </td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            {% else %}
+            <div class="empty-state">No clinics yet. Create a clinic so clinicians can register and patients can book.</div>
+            {% endif %}
+          </div>
+          <div class="card-foot"><a href="{% url 'manage:clinics' %}">Manage all clinics →</a></div>
+        </div>
+
+        <!-- Scheduler -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Scheduled jobs</h2>
+              <div class="small muted">Run the scheduler with <span class="mono">python manage.py run_scheduler</span></div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr><th>Job</th><th>Every</th><th>Last run</th><th>Result</th><th>Next due</th></tr>
+                </thead>
+                <tbody>
+                  {% for job in jobs %}
+                  <tr>
+                    <td>
+                      <div class="cell-main">{{ job.label }}</div>
+                      <div class="cell-sub mono">{{ job.name }}</div>
+                    </td>
+                    <td class="small nowrap">{{ job.interval_minutes }} min</td>
+                    <td class="small nowrap">{% if job.run and job.run.last_run_at %}{{ job.run.last_run_at|date:"d M · H:i:s" }}{% else %}<span class="muted">Never</span>{% endif %}</td>
+                    <td class="small">
+                      {% if job.run %}
+                        {% if job.run.last_status == "success" %}<span class="badge badge-green">Success</span>{% else %}<span class="badge badge-red">Failed</span>{% endif %}
+                        {% if job.run.last_detail %}<div class="cell-sub">{{ job.run.last_detail }}</div>{% endif %}
+                      {% else %}
+                        <span class="muted">—</span>
+                      {% endif %}
+                    </td>
+                    <td class="small nowrap">{% if job.is_due %}<span class="badge badge-amber">Due now</span>{% else %}{{ job.next_due|date:"H:i" }}{% endif %}</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card-foot">
+            Failed jobs retry sooner than their normal interval ({{ audit_interval_minutes }} min for the audit digest, 2 min for delivery retries).
+          </div>
+        </div>
+      </div>
+
+      <!-- Sidebar -->
+      <aside class="stack">
+        <div class="card card-pad">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <h2 style="font-size:1.05rem;margin:0">Pending approvals</h2>
+            {% if stats.clinicians_pending %}<span class="badge badge-amber">{{ stats.clinicians_pending }}</span>{% endif %}
+          </div>
+          {% if pending_profiles %}
+            <ul class="timeline mt-2">
+              {% for profile in pending_profiles %}
+              <li>
+                <span class="t">{{ profile.created_at|date:"d M" }}</span>
+                <div class="what">
+                  <strong>{{ profile.full_name }}</strong>
+                  <span>{{ profile.clinic.name }}{% if profile.specialization %} · {{ profile.specialization }}{% endif %}<br>Login ID <span class="mono">{{ profile.user.username }}</span></span>
+                </div>
+              </li>
+              {% endfor %}
+            </ul>
+            <div class="btn-row mt-2">
+              <a class="btn btn-primary btn-sm" href="{% url 'manage:clinicians' %}?status=pending">Review registrations</a>
+            </div>
+          {% else %}
+            <p class="small muted mt-2 mb-0">No clinician registrations are waiting for review.</p>
+          {% endif %}
+        </div>
+
+        {% if stats.clinicians_pending or not clinics %}
+        <div class="callout callout-warn">
+          <strong>Needs attention</strong>
+          <p class="small mb-0" style="margin-top:6px">
+            {% if not clinics %}Create at least one clinic so clinicians can register and patients can book.{% endif %}
+            {% if stats.clinicians_pending %}New clinician registrations can't sign in until you approve or reject them.{% endif %}
+          </p>
+        </div>
+        {% endif %}
+
+        <div class="card card-pad">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <h2 style="font-size:1.05rem;margin:0">Recent audit events</h2>
+            <a class="small" href="{% url 'manage:audit' %}">View all</a>
+          </div>
+          <p class="small muted" style="margin-top:4px">Undigested events only — they disappear once emailed.</p>
+          {% if recent_events %}
+            <ul class="timeline mt-2">
+              {% for event in recent_events %}
+              <li>
+                <span class="t">{{ event.created_at|date:"H:i" }}</span>
+                <div class="what">
+                  <strong>{{ event.description }}</strong>
+                  <span>{{ event.clinic.name|default:"Platform" }} · {{ event.get_actor_type_display }}{% if event.actor_label %} ({{ event.actor_label }}){% endif %}</span>
+                </div>
+              </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="small muted mt-2 mb-0">No events waiting for the next digest.</p>
+          {% endif %}
+        </div>
+
+        <div class="callout callout-neutral">
+          <strong>Data minimisation at a glance</strong>
+          <ul class="small" style="margin:8px 0 0;padding-left:18px;line-height:1.6">
+            <li>Appointments, consultations &amp; sessions: purged {{ DATA_RETENTION_HOURS }} h after completion</li>
+            <li>OTP codes: valid {{ OTP_TTL_MINUTES|default:10 }} min, unused codes deleted within an hour</li>
+            <li>Audit events: emailed in the 4-hourly digest, then deleted</li>
+            <li>SQLite file is compacted with <span class="mono">VACUUM</span> after purges</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+{% endblock %}

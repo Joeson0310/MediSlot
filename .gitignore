@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Environment
+.env
+
+# Django
+db.sqlite3
+db.sqlite3-journal
+db.sqlite3-wal
+db.sqlite3-shm
+staticfiles/
+logs/
+
+# Local development outbox (emails, SMS, generated PDFs)
+outbox/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Shift ended · Session report #{{ session.pk }} · {{ PLATFORM_NAME }}{% endblock %}
+
+{% block content %}
+<section class="confirm-wrap">
+  <div class="container container-narrow">
+    <div class="ticket">
+      <div class="ticket-head">
+        <div>
+          <h1>Shift ended — session report ready</h1>
+          <p>Thank you, {{ profile.full_name }}. You have been signed out of {{ PLATFORM_NAME }}.</p>
+        </div>
+        <div class="ticket-ref">
+          <span class="k">Session</span>
+          <span class="v">#{{ session.pk }}</span>
+        </div>
+      </div>
+
+      <div class="ticket-body">
+        <div class="booking-summary">
+          <div class="summary-row"><span class="k">Clinician</span><span class="v">{{ profile.full_name }}</span></div>
+          <div class="summary-row"><span class="k">Clinic</span><span class="v">{{ session.clinic.name }}</span></div>
+          <div class="summary-row"><span class="k">Signed in</span><span class="v">{{ session.login_at|date:"D, d M Y · h:i A" }}</span></div>
+          <div class="summary-row"><span class="k">Signed out</span><span class="v">{{ session.ended_at|date:"D, d M Y · h:i A" }}</span></div>
+          <div class="summary-row"><span class="k">Closed because</span><span class="v">{{ session.get_end_reason_display }}</span></div>
+          <div class="summary-row"><span class="k">Consultations</span><span class="v">{{ consultation_count }}</span></div>
+          <div class="summary-row"><span class="k">Actions recorded</span><span class="v">{{ action_count }}</span></div>
+        </div>
+
+        {% if session.pdf_sent_at %}
+        <div class="alert alert-success mt-3">
+          <span class="alert-icon">✓</span>
+          <div>
+            Your session report PDF was emailed to <strong>{{ profile.email }}</strong> at
+            {{ session.pdf_sent_at|date:"h:i A" }}. It lists every consultation (prescription, advice and notes) and
+            every action recorded during this session.
+          </div>
+        </div>
+        {% else %}
+        <div class="alert alert-warning mt-3">
+          <span class="alert-icon">!</span>
+          <div>
+            The session report PDF is being prepared for <strong>{{ profile.email }}</strong>. Email delivery will be
+            retried automatically — you can still view and download it below.
+          </div>
+        </div>
+        {% endif %}
+
+        <div class="report-box mt-3">
+          <div>
+            <h3>Session report (PDF)</h3>
+            <p>
+              View it in your browser or download a copy. Keep the PDF or the email — the online copy and this link
+              are available for {{ retention_hours }} hours, after which the session data is deleted.
+            </p>
+          </div>
+          <div class="btn-row">
+            <a class="btn btn-primary" href="{{ download_url }}" target="_blank" rel="noopener">View report (PDF)</a>
+            <a class="btn btn-outline" href="{{ download_url }}&amp;download=1">Download PDF</a>
+          </div>
+        </div>
+
+        <div class="btn-row mt-3">
+          <a class="btn btn-primary" href="{% url 'accounts:login' %}">Sign in again</a>
+          <a class="btn btn-outline" href="{% url 'core:home' %}">Back to the public site</a>
+        </div>
+
+        <p class="small muted mt-3 mb-0">
+          Signing in again starts a new session and a new report. For privacy, your session data — and any consultation
+          records not yet past their retention window — are purged automatically {{ retention_hours }} hours after they
+          were created or closed.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Cancel appointment · {{ PLATFORM_NAME }}{% endblock %}
+
+{% block content %}
+<section class="section-tight" style="padding-top:36px">
+  <div class="container container-xs">
+    {% if invalid_token %}
+    <div class="auth-card">
+      <span class="badge badge-red mb-1">Link not valid</span>
+      <h1>This cancellation link isn't valid</h1>
+      <p class="muted">
+        The link may be incomplete, mistyped, or meant for a different booking. Please use the
+        “View or cancel booking” link from your confirmation email, or contact the clinic for help.
+      </p>
+      <div class="btn-row mt-3">
+        <a class="btn btn-outline" href="{% url 'booking:clinic_detail' appointment.clinic.slug %}">{{ appointment.clinic.name }}</a>
+        <a class="btn btn-ghost" href="{% url 'booking:clinic_list' %}">All clinics</a>
+      </div>
+    </div>
+    {% elif can_cancel %}
+    <div class="card card-pad">
+      <span class="badge badge-amber mb-1">Cancel booking</span>
+      <h1 style="font-size:1.5rem">Cancel this appointment?</h1>
+      <p class="muted">This will release your slot so someone else can book it. You'll receive a cancellation email and SMS.</p>
+
+      <div class="booking-summary mt-2">
+        <div class="summary-row"><span class="k">Reference</span><span class="v mono">{{ appointment.reference }}</span></div>
+        <div class="summary-row"><span class="k">Clinic</span><span class="v">{{ appointment.clinic.name }}</span></div>
+        <div class="summary-row"><span class="k">Clinician</span><span class="v">{{ appointment.clinician_name }}</span></div>
+        <div class="summary-row"><span class="k">Date &amp; time</span><span class="v">{{ appointment.scheduled_at|date:"D, d M Y · h:i A" }}</span></div>
+        <div class="summary-row"><span class="k">Patient</span><span class="v">{{ appointment.patient_name }}</span></div>
+      </div>
+
+      <form method="post" class="btn-row mt-3" action="{% url 'booking:cancel_booking' appointment.reference %}">
+        {% csrf_token %}
+        <input type="hidden" name="token" value="{{ token }}">
+        <button class="btn btn-danger-solid" type="submit" data-confirm="Cancel appointment {{ appointment.reference }}? This cannot be undone.">Yes, cancel this appointment</button>
+        <a class="btn btn-outline" href="{% url 'booking:booking_confirmed' appointment.reference %}">Keep my appointment</a>
+      </form>
+    </div>
+    {% else %}
+    <div class="auth-card">
+      <span class="badge badge-gray mb-1">{{ appointment.get_status_display }}</span>
+      <h1>This appointment can't be cancelled online</h1>
+      <p class="muted">
+        {% if appointment.status == "cancelled" %}
+          It has already been cancelled.
+        {% elif appointment.status == "completed" %}
+          The visit is already completed.
+        {% elif appointment.status == "checked_in" %}
+          You're already checked in at the clinic — please speak to the front desk if you need to change anything.
+        {% elif appointment.status == "no_show" %}
+          This appointment was already marked as a no-show.
+        {% elif appointment.status == "expired" %}
+          This booking attempt expired before it was confirmed.
+        {% else %}
+          The appointment time has already passed, so it can no longer be cancelled online. Please contact the clinic directly.
+        {% endif %}
+      </p>
+      <dl class="kv mt-2">
+        <dt>Reference</dt><dd class="mono">{{ appointment.reference }}</dd>
+        <dt>Clinic</dt><dd>{{ appointment.clinic.name }}</dd>
+        <dt>Date &amp; time</dt><dd>{{ appointment.scheduled_at|date:"D, d M Y · h:i A" }}</dd>
+        <dt>Status</dt><dd>{{ appointment.get_status_display }}</dd>
+      </dl>
+      <div class="btn-row mt-3">
+        <a class="btn btn-primary" href="{% url 'booking:booking_confirmed' appointment.reference %}">View booking</a>
+        <a class="btn btn-outline" href="{% url 'booking:clinic_list' %}">Book another appointment</a>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

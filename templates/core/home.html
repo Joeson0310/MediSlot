@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}{{ PLATFORM_NAME }} — Book a clinic appointment, get your prescription as a PDF{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="container hero-grid">
+    <div>
+      <span class="eyebrow"><span class="eyebrow-dot"></span> Clinic appointments, simplified</span>
+      <h1>Book a clinic visit. Leave with your prescription as a PDF.</h1>
+      <p class="lead">
+        Choose a clinic and a time that suits you, verify your email with a one-time code,
+        and meet your clinician. After the consultation, your prescription, advice and notes arrive in your
+        inbox — no patient login, no app to install.
+      </p>
+      <div class="hero-cta">
+        <a class="btn btn-primary btn-lg" href="{% url 'booking:clinic_list' %}">Book an appointment</a>
+        <a class="btn btn-outline btn-lg" href="{% url 'accounts:clinician_register' %}">I'm a clinician</a>
+      </div>
+      <ul class="hero-points">
+        <li><span class="tick" aria-hidden="true">✓</span> No patient login or approval</li>
+        <li><span class="tick" aria-hidden="true">✓</span> Email OTP verification</li>
+        <li><span class="tick" aria-hidden="true">✓</span> Records kept only {{ DATA_RETENTION_HOURS }} hours online</li>
+      </ul>
+    </div>
+
+    <div class="hero-card" aria-hidden="true">
+      <div class="hero-card-top">
+        <span class="hero-card-title">Book your visit</span>
+        <span class="badge badge-teal">3 simple steps</span>
+      </div>
+      <div class="person-head">
+        <span class="avatar">AK</span>
+        <div>
+          <div class="strong" style="font-size:.97rem">Dr. Arun Kumar</div>
+          <div class="small muted">General Medicine · Today</div>
+        </div>
+      </div>
+      <div class="hero-slot-grid">
+        <div class="hero-slot">09:00 AM</div>
+        <div class="hero-slot is-off">09:20 AM</div>
+        <div class="hero-slot is-active">09:40 AM</div>
+        <div class="hero-slot">10:00 AM</div>
+        <div class="hero-slot is-off">10:20 AM</div>
+        <div class="hero-slot">10:40 AM</div>
+      </div>
+      <div class="alert alert-info" style="padding:9px 12px;font-size:.82rem">
+        <span class="alert-icon">i</span>
+        <div>We email and text you a 6-digit code to confirm.</div>
+      </div>
+      <div class="hero-flow">
+        <span class="pill">Book</span><span class="arrow">→</span>
+        <span class="pill">Verify OTP</span><span class="arrow">→</span>
+        <span class="pill">Visit</span><span class="arrow">→</span>
+        <span class="pill" style="background:var(--teal-700);color:#fff">PDF record</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="mb-3">
+      <h2>How it works</h2>
+      <p class="muted mb-0">Designed around three people: the patient, the clinician and the clinic administrator.</p>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <h3>Book and verify</h3>
+        <p>Pick a clinic, clinician and free slot. Your name, mobile number and email are required; age, gender and reason for visit are optional. Verify your email with a one-time code to confirm.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <h3>Meet your clinician</h3>
+        <p>On the day, the clinician checks you in from their own dashboard and records the prescription, advice and notes during the consultation.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <h3>Get your record as a PDF</h3>
+        <p>The moment the consultation is saved, your record is emailed to you with a download link. Bring the PDF to any pharmacy or follow-up visit.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section-tight">
+  <div class="container">
+    <div class="card card-pad">
+      <div class="grid grid-3" style="gap:26px">
+        <div>
+          <span class="badge badge-teal mb-1">For patients</span>
+          <h3 class="mt-1">No login. No approval.</h3>
+          <p class="muted small mb-0">Just your name, mobile number and email — your email verified by OTP. Your consultation PDF is emailed to you and downloadable from the web for {{ DATA_RETENTION_HOURS }} hours.</p>
+        </div>
+        <div>
+          <span class="badge badge-blue mb-1">For clinicians</span>
+          <h3 class="mt-1">A dashboard and a shift report.</h3>
+          <p class="muted small mb-0">Sign in with your login ID to see your day, check patients in and record consultations. When you end your shift, a PDF listing every consultation and action in that session is emailed to you.</p>
+        </div>
+        <div>
+          <span class="badge badge-amber mb-1">For administrators</span>
+          <h3 class="mt-1">Clinics, approvals and audits.</h3>
+          <p class="muted small mb-0">Create clinics, approve or reject new clinician registrations, and receive the audit log by email every 4 hours. Only recent data is stored; old records are purged automatically.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="clinics">
+  <div class="container">
+    <div class="card-head" style="padding-left:0;padding-right:0;border-bottom:0;margin-bottom:4px">
+      <div>
+        <h2 class="mb-1">Clinics taking appointments</h2>
+        <p class="muted mb-0">Choose a clinic to see its clinicians and available slots.</p>
+      </div>
+      <a class="btn btn-primary" href="{% url 'booking:clinic_list' %}">Browse all clinics</a>
+    </div>
+
+    {% if clinics %}
+    <div class="grid grid-2 mt-3">
+      {% for clinic in clinics %}
+      <article class="card clinic-card">
+        <div>
+          <h3>{{ clinic.name }}</h3>
+          {% if clinic.card_address %}<div class="small muted" style="margin-top:4px">{{ clinic.card_address }}</div>{% endif %}
+        </div>
+        <div class="clinic-meta">
+          <div class="row"><span class="k">Hours</span><span>{{ clinic.hours_display }} · {{ clinic.working_days_display }}</span></div>
+          <div class="row"><span class="k">Slots</span><span>{{ clinic.slot_minutes }} minutes · next {{ clinic.max_advance_days }} days</span></div>
+          <div class="row">
+            <span class="k">Next free</span>
+            <span>{% if clinic.next_available %}{{ clinic.next_available|date:"D, d M · h:i A" }}{% else %}No slots open right now{% endif %}</span>
+          </div>
+        </div>
+        <div class="clinic-card-foot">
+          <span class="pill">{{ clinic.approved_count }} clinician{{ clinic.approved_count|pluralize }}</span>
+          {% if clinic.approved_count %}
+            <a class="btn btn-primary btn-sm" href="{% url 'booking:clinic_detail' clinic.slug %}">Choose a clinician</a>
+          {% else %}
+            <span class="small muted">Clinicians joining soon</span>
+          {% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state mt-3">
+      No clinics are taking appointments yet. An administrator needs to create a clinic first — run <code>python manage.py seed_demo</code> to load demo data.
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="section-tight">
+  <div class="container">
+    <div class="callout">
+      <strong>Privacy by design.</strong> Consultation notes, session activity, bookings and audit events are stored only for a short window
+      ({{ DATA_RETENTION_HOURS }} hours for clinical and booking data; audit events until the next 4-hourly digest) and then deleted.
+      The PDFs and digest emails are the permanent record. Read more in <code>README.md</code>.
+    </div>
+  </div>
+</section>
+{% endblock %}

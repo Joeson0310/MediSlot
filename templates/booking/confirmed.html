@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Booking {{ appointment.reference }} · {{ PLATFORM_NAME }}{% endblock %}
+
+{% block content %}
+<section class="confirm-wrap">
+  <div class="container container-narrow">
+    <div class="ticket">
+      <div class="ticket-head {% if appointment.status == 'cancelled' %}is-cancelled{% elif appointment.status == 'no_show' or appointment.status == 'expired' %}is-neutral{% endif %}">
+        <div>
+          {% if appointment.status == "booked" %}
+            <h1>Appointment confirmed</h1>
+            <p>Please arrive 10 minutes early and carry any previous prescriptions or reports.</p>
+          {% elif appointment.status == "checked_in" %}
+            <h1>You're checked in</h1>
+            <p>The clinic has checked you in. Please wait to be called for your consultation.</p>
+          {% elif appointment.status == "completed" %}
+            <h1>Visit completed</h1>
+            <p>Thank you for visiting {{ appointment.clinic.name }}. Your consultation record is below.</p>
+          {% elif appointment.status == "cancelled" %}
+            <h1>Appointment cancelled</h1>
+            <p>This appointment is no longer scheduled{% if appointment.cancelled_by %} (cancelled by {{ appointment.cancelled_by }}){% endif %}.</p>
+          {% elif appointment.status == "no_show" %}
+            <h1>Marked as no-show</h1>
+            <p>This appointment was not checked in at the clinic.</p>
+          {% elif appointment.status == "expired" %}
+            <h1>Booking expired</h1>
+            <p>The slot was released because verification wasn't completed in time.</p>
+          {% else %}
+            <h1>{{ appointment.get_status_display }}</h1>
+            <p>Booking details are below.</p>
+          {% endif %}
+        </div>
+        <div class="ticket-ref">
+          <span class="k">Booking reference</span>
+          <span class="v">{{ appointment.reference }}</span>
+        </div>
+      </div>
+
+      <div class="ticket-body">
+        <div class="booking-summary">
+          <div class="summary-row"><span class="k">Clinic</span><span class="v">{{ appointment.clinic.name }}</span></div>
+          {% if appointment.clinic.card_address %}
+          <div class="summary-row"><span class="k">Address</span><span class="v">{{ appointment.clinic.card_address }}</span></div>
+          {% endif %}
+          <div class="summary-row"><span class="k">Clinician</span><span class="v">{{ appointment.clinician_name }}</span></div>
+          <div class="summary-row"><span class="k">Date &amp; time</span><span class="v">{{ appointment.scheduled_at|date:"D, d M Y · h:i A" }}</span></div>
+          <div class="summary-row"><span class="k">Patient</span><span class="v">{{ appointment.patient_name }}</span></div>
+          <div class="summary-row"><span class="k">Email</span><span class="v">{{ appointment.email }}</span></div>
+          <div class="summary-row"><span class="k">Mobile</span><span class="v">{{ appointment.mobile }}</span></div>
+          {% if appointment.age is not None %}
+          <div class="summary-row"><span class="k">Age</span><span class="v">{{ appointment.age }}</span></div>
+          {% endif %}
+          {% if appointment.gender %}
+          <div class="summary-row"><span class="k">Gender</span><span class="v">{{ appointment.get_gender_display }}</span></div>
+          {% endif %}
+          {% if appointment.reason %}
+          <div class="summary-row"><span class="k">Reason for visit</span><span class="v">{{ appointment.reason }}</span></div>
+          {% endif %}
+          <div class="summary-row"><span class="k">Status</span><span class="v"><span class="badge {% if appointment.status == 'booked' or appointment.status == 'checked_in' or appointment.status == 'completed' %}badge-green{% elif appointment.status == 'cancelled' %}badge-red{% elif appointment.status == 'pending_verification' %}badge-amber{% else %}badge-gray{% endif %}">{{ appointment.get_status_display }}</span></span></div>
+        </div>
+
+        {% if appointment.status == "completed" %}
+          <div class="mt-3">
+            {% if consultation_link %}
+            <div class="report-box">
+              <div>
+                <h3>Your consultation record (PDF)</h3>
+                <p>
+                  Prescription, advice and notes from {{ appointment.clinician_name }}.
+                  We've also emailed a copy to {{ appointment.email }}.
+                </p>
+              </div>
+              <div class="btn-row">
+                <a class="btn btn-primary" href="{{ consultation_link }}" target="_blank" rel="noopener">View PDF</a>
+                <a class="btn btn-outline" href="{{ consultation_link }}&amp;download=1">Download PDF</a>
+              </div>
+            </div>
+            {% else %}
+            <div class="alert alert-warning">
+              <span class="alert-icon">!</span>
+              <div>
+                Your consultation has been recorded, but the PDF copy is still being prepared or couldn't be emailed yet.
+                We'll retry automatically and email it to <strong>{{ appointment.email }}</strong> shortly.
+                <a href="{% url 'booking:booking_confirmed' appointment.reference %}">Refresh this page</a> to check again.
+              </div>
+            </div>
+            {% endif %}
+          </div>
+        {% endif %}
+
+        {% if appointment.status == "booked" or appointment.status == "checked_in" %}
+        <div class="btn-row mt-3">
+          {% if calendar_url %}
+            <a class="btn btn-outline" href="{{ calendar_url }}">Add to calendar (.ics)</a>
+          {% endif %}
+          {% if cancel_url %}
+            <a class="btn btn-danger" href="{{ cancel_url }}">View or cancel booking</a>
+          {% endif %}
+        </div>
+        {% if appointment.status == "booked" %}
+        <p class="small muted mt-2 mb-0">
+          Need to change something? Use “View or cancel booking” to cancel online (the same link is in your confirmation email),
+          then book a new time.{% if appointment.can_cancel %} You can cancel online up until your appointment time.{% endif %}
+        </p>
+        {% endif %}
+        {% endif %}
+
+        {% if appointment.status == "cancelled" or appointment.status == "expired" or appointment.status == "no_show" %}
+        <div class="btn-row mt-3">
+          <a class="btn btn-primary" href="{% url 'booking:book_slot' appointment.clinic.slug appointment.clinician_id %}">Book a new appointment</a>
+          <a class="btn btn-outline" href="{% url 'booking:clinic_detail' appointment.clinic.slug %}">{{ appointment.clinic.name }}</a>
+        </div>
+        {% endif %}
+
+        <div class="callout callout-neutral mt-3">
+          <strong>Keep this page's link and your booking reference.</strong>
+          For your privacy, appointments, consultation records and download links are kept for
+          {{ retention_hours }} hours after your visit. The PDFs emailed to you are your lasting copy.
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

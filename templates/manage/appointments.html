@@ -1,0 +1,143 @@
+{% extends "manage/base_manage.html" %}
+{% block title %}Appointments · Administration · {{ PLATFORM_NAME }}{% endblock %}
+
+{% block content %}
+<section class="section-tight" style="padding-top:28px">
+  <div class="container">
+    <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-end" class="mb-3">
+      <div>
+        <h1 style="font-size:clamp(1.5rem,2.6vw,1.95rem)">Appointments</h1>
+        <p class="muted mb-0">
+          Recent and upcoming appointments across all clinics. Admin-cancelling a booking notifies the patient by email and SMS.
+          Old appointments are purged automatically {{ DATA_RETENTION_HOURS }} hours after they close.
+        </p>
+      </div>
+      <span class="pill">{{ total }} appointment{{ total|pluralize }}</span>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-body">
+        <form method="get" action="{% url 'manage:appointments' %}" class="filter-bar">
+          <div class="field">
+            <label for="filter-clinic">Clinic</label>
+            <select name="clinic" id="filter-clinic">
+              <option value="">All clinics</option>
+              {% for clinic in clinics %}
+              <option value="{{ clinic.pk }}" {% if clinic_id == clinic.pk|stringformat:"s" %}selected{% endif %}>{{ clinic.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="filter-status">Status</label>
+            <select name="status" id="filter-status">
+              <option value="">All statuses</option>
+              {% for value, label in status_choices %}
+              <option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" type="submit">Apply filters</button>
+            {% if clinic_id or status %}
+            <a class="btn btn-ghost" href="{% url 'manage:appointments' %}">Clear</a>
+            {% endif %}
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="card">
+      {% if page.object_list %}
+      <div class="card-body" style="padding:0">
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Reference</th>
+                <th>Patient</th>
+                <th>Clinic &amp; clinician</th>
+                <th>Scheduled</th>
+                <th>Status</th>
+                <th>Created</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for appointment in page.object_list %}
+              <tr>
+                <td class="mono small nowrap">{{ appointment.reference }}</td>
+                <td>
+                  <div class="cell-main">{{ appointment.patient_name }}</div>
+                  <div class="cell-sub">{{ appointment.email }}</div>
+                  <div class="cell-sub">{{ appointment.mobile }}</div>
+                  <div class="cell-sub">
+                    {% if appointment.age is not None %}{{ appointment.age }} yrs{% endif %}{% if appointment.age is not None and appointment.gender %} · {% endif %}{% if appointment.gender %}{{ appointment.get_gender_display }}{% endif %}
+                  </div>
+                  {% if appointment.reason %}<div class="cell-sub">Reason: {{ appointment.reason }}</div>{% endif %}
+                </td>
+                <td class="small">
+                  <div class="strong">{{ appointment.clinic.name }}</div>
+                  <div class="cell-sub">{{ appointment.clinician_name }}</div>
+                </td>
+                <td class="small nowrap">
+                  <div class="strong">{{ appointment.scheduled_at|date:"D, d M Y" }}</div>
+                  <div class="cell-sub">{{ appointment.scheduled_at|date:"h:i A" }}</div>
+                </td>
+                <td class="small">
+                  {% if appointment.status == "booked" %}<span class="badge badge-green">Booked</span>
+                  {% elif appointment.status == "pending_verification" %}<span class="badge badge-amber">Awaiting OTP</span>
+                  {% elif appointment.status == "checked_in" %}<span class="badge badge-amber">Checked in</span>
+                  {% elif appointment.status == "completed" %}<span class="badge badge-teal">Completed</span>
+                  {% elif appointment.status == "cancelled" %}<span class="badge badge-red">Cancelled</span>
+                  {% elif appointment.status == "no_show" %}<span class="badge badge-gray">No show</span>
+                  {% elif appointment.status == "expired" %}<span class="badge badge-gray">Expired</span>
+                  {% else %}<span class="badge badge-gray">{{ appointment.get_status_display }}</span>{% endif %}
+                  {% if appointment.cancelled_by %}<div class="cell-sub">by {{ appointment.cancelled_by }}</div>{% endif %}
+                </td>
+                <td class="small nowrap">{{ appointment.created_at|date:"d M Y" }}<div class="cell-sub">{{ appointment.created_at|date:"h:i A" }}</div></td>
+                <td class="actions">
+                  {% if appointment.status == "pending_verification" or appointment.status == "booked" %}
+                  <form method="post" action="{% url 'manage:appointment_cancel' appointment.pk %}" data-confirm="Cancel appointment {{ appointment.reference }} for {{ appointment.patient_name }}? The patient will be notified by email and SMS.">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ next }}">
+                    <button class="btn btn-danger btn-sm" type="submit">Cancel</button>
+                  </form>
+                  {% else %}
+                  <span class="small muted">—</span>
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card-foot" style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center">
+        <span>Showing {{ page.start_index }}–{{ page.end_index }} of {{ total }} appointment{{ total|pluralize }}.</span>
+        {% if page.has_other_pages %}
+        <div class="btn-row">
+          {% if page.has_previous %}
+          <a class="btn btn-outline btn-sm" href="?page={{ page.previous_page_number }}{% if querystring %}&amp;{{ querystring }}{% endif %}">← Previous</a>
+          {% endif %}
+          <span class="small muted">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+          {% if page.has_next %}
+          <a class="btn btn-outline btn-sm" href="?page={{ page.next_page_number }}{% if querystring %}&amp;{{ querystring }}{% endif %}">Next →</a>
+          {% endif %}
+        </div>
+        {% endif %}
+      </div>
+      {% else %}
+      <div class="card-body">
+        <div class="empty-state">
+          {% if clinic_id or status %}
+            No appointments match these filters. <a href="{% url 'manage:appointments' %}">Show all appointments</a>.
+          {% else %}
+            No appointments yet. Bookings made through the public site will appear here.
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

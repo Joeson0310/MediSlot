@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Book an appointment · {{ PLATFORM_NAME }}{% endblock %}
+
+{% block content %}
+<section class="section-tight" style="padding-top:34px">
+  <div class="container">
+    <div class="mb-3">
+      <span class="eyebrow"><span class="eyebrow-dot"></span> Step 1 of 3 · Choose a clinic</span>
+      <h1 style="font-size:clamp(1.7rem,3vw,2.3rem)">Book an appointment</h1>
+      <p class="lead mb-0">
+        Pick a clinic to see its clinicians and the next free slots. Booking takes about a minute:
+        choose a slot, enter your name, mobile number and email, then verify your email with a one-time code.
+      </p>
+    </div>
+
+    {% if clinics %}
+    <div class="grid grid-2">
+      {% for clinic in clinics %}
+      <article class="card clinic-card">
+        <div>
+          <h3>{{ clinic.name }}</h3>
+          {% if clinic.card_address %}<div class="small muted" style="margin-top:4px">{{ clinic.card_address }}</div>{% endif %}
+        </div>
+        <div class="clinic-meta">
+          <div class="row"><span class="k">Open</span><span>{{ clinic.hours_display }} · {{ clinic.working_days_display }}</span></div>
+          <div class="row"><span class="k">Slots</span><span>{{ clinic.slot_minutes }} minutes · bookable up to {{ clinic.max_advance_days }} days ahead</span></div>
+          <div class="row">
+            <span class="k">Next free</span>
+            <span>{% if clinic.next_available %}{{ clinic.next_available|date:"D, d M · h:i A" }}{% else %}No slots open right now{% endif %}</span>
+          </div>
+        </div>
+        <div class="clinic-card-foot">
+          <span class="pill">{{ clinic.approved_count }} clinician{{ clinic.approved_count|pluralize }} available</span>
+          {% if clinic.approved_count %}
+            <a class="btn btn-primary" href="{% url 'booking:clinic_detail' clinic.slug %}">View clinicians &amp; times</a>
+          {% else %}
+            <span class="small muted">Clinicians joining soon</span>
+          {% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+      No clinics are taking appointments yet. Please check back soon.
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

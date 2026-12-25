@@ -1,0 +1,92 @@
+{% extends "manage/base_manage.html" %}
+{% block title %}Add clinician · Administration · {{ PLATFORM_NAME }}{% endblock %}
+
+{% block content %}
+<section class="section-tight" style="padding-top:28px">
+  <div class="container" style="max-width:760px">
+    <div class="small mb-2"><a href="{% url 'manage:clinicians' %}">← All clinicians</a></div>
+    <div class="mb-3">
+      <h1 style="font-size:clamp(1.5rem,2.6vw,1.95rem)">Add a clinician</h1>
+      <p class="muted mb-0">
+        Create an account directly for an approved clinician. They are approved immediately, can sign in with the
+        login ID and password you set here, and receive an email with their sign-in details.
+      </p>
+    </div>
+
+    <div class="card card-pad">
+      {% if form.non_field_errors %}
+      <div class="alert alert-error form-error-summary"><span class="alert-icon">!</span><div>{{ form.non_field_errors }}</div></div>
+      {% endif %}
+
+      <form method="post" action="{% url 'manage:clinician_new' %}" novalidate>
+        {% csrf_token %}
+        <div class="form-grid">
+          <div class="field span-2 {% if form.full_name.errors %}field-error{% endif %}">
+            <label for="{{ form.full_name.id_for_label }}">{{ form.full_name.label }}<span class="req">*</span></label>
+            {{ form.full_name }}
+            {{ form.full_name.errors }}
+          </div>
+
+          <div class="field {% if form.email.errors %}field-error{% endif %}">
+            <label for="{{ form.email.id_for_label }}">{{ form.email.label }}<span class="req">*</span></label>
+            {{ form.email }}
+            {{ form.email.errors }}
+          </div>
+          <div class="field {% if form.phone.errors %}field-error{% endif %}">
+            <label for="{{ form.phone.id_for_label }}">{{ form.phone.label }}<span class="req">*</span></label>
+            {{ form.phone }}
+            {{ form.phone.errors }}
+          </div>
+
+          <div class="field {% if form.clinic.errors %}field-error{% endif %}">
+            <label for="{{ form.clinic.id_for_label }}">{{ form.clinic.label }}<span class="req">*</span></label>
+            {{ form.clinic }}
+            {% if not form.fields.clinic.queryset %}<div class="helptext">No active clinics yet — <a href="{% url 'manage:clinic_new' %}">create a clinic first</a>.</div>{% endif %}
+            {{ form.clinic.errors }}
+          </div>
+          <div class="field {% if form.specialization.errors %}field-error{% endif %}">
+            <label for="{{ form.specialization.id_for_label }}">{{ form.specialization.label }}</label>
+            {{ form.specialization }}
+            {{ form.specialization.errors }}
+          </div>
+
+          <div class="field span-2 {% if form.login_id.errors %}field-error{% endif %}">
+            <label for="{{ form.login_id.id_for_label }}">{{ form.login_id.label }}<span class="req">*</span></label>
+            {{ form.login_id }}
+            {% if form.login_id.help_text %}<div class="helptext">{{ form.login_id.help_text }}</div>{% endif %}
+            {{ form.login_id.errors }}
+          </div>
+
+          <div class="field {% if form.password1.errors %}field-error{% endif %}">
+            <label for="{{ form.password1.id_for_label }}">{{ form.password1.label }}<span class="req">*</span></label>
+            {{ form.password1 }}
+            {% if form.password1.help_text %}<div class="helptext">{{ form.password1.help_text }}</div>{% endif %}
+            {{ form.password1.errors }}
+          </div>
+          <div class="field {% if form.password2.errors %}field-error{% endif %}">
+            <label for="{{ form.password2.id_for_label }}">{{ form.password2.label }}<span class="req">*</span></label>
+            {{ form.password2 }}
+            {{ form.password2.errors }}
+          </div>
+        </div>
+
+        <div class="alert alert-info mb-2">
+          <span class="alert-icon">i</span>
+          <div>Share the login ID and password with the clinician securely. They should sign in at the staff sign-in page; each shift produces a session report PDF emailed to them when they end their shift.</div>
+        </div>
+
+        <div class="form-actions">
+          <button class="btn btn-primary btn-lg" type="submit">Add &amp; approve clinician</button>
+          <a class="btn btn-outline btn-lg" href="{% url 'manage:clinicians' %}">Cancel</a>
+        </div>
+      </form>
+    </div>
+
+    <p class="small muted mt-3">
+      Prefer to let clinicians apply themselves? Send them to the public
+      <a href="{% url 'accounts:clinician_register' %}" target="_blank" rel="noopener">clinician registration page</a> —
+      their account stays inactive until you approve it here.
+    </p>
+  </div>
+</section>
+{% endblock %}

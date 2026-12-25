@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Dev outbox · {{ PLATFORM_NAME }}{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container">
+    <div class="flex mb-3" style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-end">
+      <div>
+        <h1 style="font-size:1.7rem">Development outbox</h1>
+        <p class="muted mb-0">
+          Emails, attachments and SMS written by the local outbox backends (newest first, max 30 each).
+          This page only exists while <code>DEBUG</code> and <code>DEV_OUTBOX_VIEW</code> are enabled. OTP codes are shown here for testing — never expose this in production.
+        </p>
+      </div>
+      <div class="btn-row">
+        <a class="btn btn-outline btn-sm" href="{% url 'dev_outbox' %}">Refresh</a>
+        <a class="btn btn-outline btn-sm" href="{% url 'core:home' %}">Back to site</a>
+      </div>
+    </div>
+
+    <div class="grid grid-sidebar">
+      <div class="stack">
+        <div class="card">
+          <div class="card-head"><h2>Emails <span class="pill">{{ emails|length }}</span></h2><span class="small muted">./outbox/emails/</span></div>
+          {% if emails %}
+            {% for email in emails %}
+            <div class="card-body" style="border-bottom:1px solid var(--line)">
+              <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start">
+                <div>
+                  <div class="strong">{{ email.subject }}</div>
+                  <div class="small muted">To: {{ email.to|join:", " }} · From: {{ email.from }}</div>
+                </div>
+                <span class="badge badge-gray">{{ email.created_at|slice:":19" }}</span>
+              </div>
+              {% if email.attachments %}
+              <div class="btn-row mt-1">
+                {% for att in email.attachments %}
+                  <a class="btn btn-outline btn-sm" href="/dev/outbox/{{ att.path }}" target="_blank" rel="noopener">{{ att.filename }} ({{ att.size }} bytes)</a>
+                {% endfor %}
+              </div>
+              {% endif %}
+              <details class="mt-2" {% if forloop.first %}open{% endif %}>
+                <summary class="small" style="cursor:pointer;color:var(--teal-800);font-weight:650">Read message</summary>
+                <pre class="pre small" style="background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:10px">{{ email.body }}</pre>
+              </details>
+            </div>
+            {% endfor %}
+          {% else %}
+            <div class="card-body"><div class="empty-state">No emails yet. Book an appointment or sign in to trigger one.</div></div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="card">
+          <div class="card-head"><h2>SMS <span class="pill">{{ sms|length }}</span></h2><span class="small muted">./outbox/sms/</span></div>
+          {% if sms %}
+            {% for msg in sms %}
+            <div class="card-body" style="border-bottom:1px solid var(--line)">
+              <div class="small muted">To: <strong class="mono">{{ msg.to }}</strong> · {{ msg.created_at|slice:":19" }}</div>
+              <div class="mt-1">{{ msg.message }}</div>
+            </div>
+            {% endfor %}
+          {% else %}
+            <div class="card-body"><div class="empty-state">No SMS yet.</div></div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

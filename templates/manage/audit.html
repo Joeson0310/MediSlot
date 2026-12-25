@@ -1,0 +1,110 @@
+{% extends "manage/base_manage.html" %}
+{% block title %}Audit log · Administration · {{ PLATFORM_NAME }}{% endblock %}
+
+{% block content %}
+<section class="section-tight" style="padding-top:28px">
+  <div class="container">
+    <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-end" class="mb-3">
+      <div>
+        <h1 style="font-size:clamp(1.5rem,2.6vw,1.95rem)">Audit log</h1>
+        <p class="muted mb-0">
+          Recent operational events waiting for the next digest email. Events never include clinical content
+          (no prescriptions, advice or notes). The digest job runs every {{ AUDIT_INTERVAL_MINUTES }} minutes (4 hours)
+          and emails each clinic's events to its audit recipients plus all administrators.
+        </p>
+      </div>
+      <div class="btn-row">
+        <a class="btn btn-outline" href="{% url 'manage:dashboard' %}">Dashboard</a>
+        <form method="post" action="{% url 'manage:audit_send_now' %}" data-confirm="Send all pending audit digests now? Delivered events will leave this log immediately and be purged from the database.">
+          {% csrf_token %}
+          {% if clinic_id %}<input type="hidden" name="clinic" value="{{ clinic_id }}">{% endif %}
+          <button class="btn btn-primary" type="submit">Send digests now</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="alert alert-info mb-3">
+      <span class="alert-icon">i</span>
+      <div>
+        <strong>How retention works here:</strong> once an event has been emailed in a digest it is marked as digested,
+        disappears from this in-app log straight away, and is deleted from the database by the purge job. Undelivered
+        events stay visible here and are retried automatically. Undigested events older than {{ DATA_RETENTION_HOURS }} hours are purged.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head" style="gap:14px">
+        <div class="tabs" role="tablist" aria-label="Filter by clinic">
+          <a class="tab {% if not clinic_id %}active{% endif %}" href="{% url 'manage:audit' %}">All events <span class="n">{{ total }}</span></a>
+          {% for clinic in clinics %}
+          <a class="tab {% if clinic_id == clinic.pk|stringformat:'s' %}active{% endif %}" href="{% url 'manage:audit' %}?clinic={{ clinic.pk }}">{{ clinic.name }}</a>
+          {% endfor %}
+        </div>
+        <span class="small muted">Newest first{% if truncated %} · showing the latest {{ events|length }} of {{ total }}{% endif %}</span>
+      </div>
+
+      {% if events %}
+      <div class="card-body" style="padding:0">
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Clinic</th>
+                <th>Actor</th>
+                <th>Action</th>
+                <th>Description</th>
+                <th>Reference</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for event in events %}
+              <tr>
+                <td class="small nowrap">
+                  <div class="strong">{{ event.created_at|date:"d M Y" }}</div>
+                  <div class="cell-sub">{{ event.created_at|date:"H:i:s" }}</div>
+                </td>
+                <td class="small">
+                  {% if event.clinic %}
+                    <span class="strong">{{ event.clinic.name }}</span>
+                  {% else %}
+                    <span class="badge badge-blue">Platform</span>
+                  {% endif %}
+                </td>
+                <td class="small">
+                  <div class="strong">{{ event.get_actor_type_display }}</div>
+                  {% if event.actor_label %}<div class="cell-sub">{{ event.actor_label }}</div>{% endif %}
+                </td>
+                <td class="small">
+                  <div>{{ event.action_label }}</div>
+                  <div class="cell-sub mono">{{ event.action }}</div>
+                </td>
+                <td class="small">{{ event.description }}</td>
+                <td class="small mono nowrap">{{ event.target_reference|default:"—" }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {% if truncated %}
+      <div class="card-foot">
+        Showing the newest {{ events|length }} of {{ total }} undigested events. Send the digest to clear the log.
+      </div>
+      {% endif %}
+      {% else %}
+      <div class="card-body">
+        <div class="empty-state">
+          {% if clinic_id %}
+            No undigested audit events for this clinic. <a href="{% url 'manage:audit' %}">Show all events</a>.
+          {% else %}
+            No audit events are waiting for the next digest. New activity — sign-ins, bookings, check-ins, consultations,
+            approvals and clinic changes — will appear here until the next digest email goes out.
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

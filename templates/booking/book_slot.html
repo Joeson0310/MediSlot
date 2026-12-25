@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}Choose a time with {{ clinician.full_name }} · {{ clinic.name }} · {{ PLATFORM_NAME }}{% endblock %}
+
+{% block content %}
+<section class="section-tight" style="padding-top:30px">
+  <div class="container">
+    <div class="small mb-2">
+      <a href="{% url 'booking:clinic_list' %}">All clinics</a>
+      <span class="muted"> / </span>
+      <a href="{% url 'booking:clinic_detail' clinic.slug %}">{{ clinic.name }}</a>
+      <span class="muted"> / Choose a time</span>
+    </div>
+
+    <div class="mb-3">
+      <span class="eyebrow"><span class="eyebrow-dot"></span> Step 3 of 3 · Choose a slot</span>
+      <h1 style="font-size:clamp(1.6rem,2.8vw,2.1rem);margin-top:6px">Book with {{ clinician.full_name }}</h1>
+      <p class="muted mb-0">{{ clinic.name }}{% if clinician.specialization %} · {{ clinician.specialization }}{% endif %}</p>
+    </div>
+
+    <div class="grid grid-sidebar">
+      <div class="stack">
+        <!-- Date picker -->
+        <div class="card card-pad">
+          <div class="card-head" style="padding:0 0 12px;border-bottom:0">
+            <div>
+              <h2 style="font-size:1.08rem;margin:0">Pick a date</h2>
+              <div class="small muted">Available days in the next {{ clinic.max_advance_days }} days ({{ clinic.working_days_display }})</div>
+            </div>
+            <span class="pill">{{ clinic.slot_minutes }}-minute slots</span>
+          </div>
+          <div class="date-strip" role="navigation" aria-label="Choose a date">
+            {% for entry in calendar %}
+            <a class="date-pill {% if entry.selected %}selected{% endif %} {% if not entry.has_slots %}is-empty{% endif %}"
+               href="?date={{ entry.date|date:'Y-m-d' }}"
+               {% if entry.selected %}aria-current="date"{% endif %}>
+              <span class="dow">{% if entry.is_today %}Today{% else %}{{ entry.date|date:"D" }}{% endif %}</span>
+              <span class="day">{{ entry.date|date:"j" }}</span>
+              <span class="mon">{{ entry.date|date:"M" }}</span>
+              <span class="free">{% if entry.has_slots %}{{ entry.count }} free{% else %}Full{% endif %}</span>
+            </a>
+            {% endfor %}
+          </div>
+        </div>
+
+        {% if slots %}
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Available times · {{ selected_date|date:"l, j F Y" }}</h2>
+              <div class="small muted">{{ slots|length }} slot{{ slots|length|pluralize }} open — each appointment lasts {{ clinic.slot_minutes }} minutes</div>
+            </div>
+          </div>
+          <div class="card-body">
+            {% if form.non_field_errors %}
+            <div class="alert alert-error form-error-summary"><span class="alert-icon">!</span><div>{{ form.non_field_errors }}</div></div>
+            {% endif %}
+
+            <form method="post" action="{% url 'booking:book_slot' clinic.slug clinician.user_id %}" novalidate>
+              {% csrf_token %}
+              <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
+
+              <div class="field {% if form.slot.errors %}field-error{% endif %}">
+                <span class="field-label">{{ form.slot.label }}<span class="req">*</span></span>
+                {{ form.slot }}
+                {{ form.slot.errors }}
+              </div>
+
+              <hr class="divider">
+
+              <div class="mb-2">
+                <h3 style="margin-bottom:2px">Your details</h3>
+                <p class="small muted mb-0">Name, mobile number and email are required — we send a one-time verification code to the email address you enter here. Everything else is optional.</p>
+              </div>
+
+              <div class="form-grid">
+                <div class="field span-2 {% if form.patient_name.errors %}field-error{% endif %}">
+                  <label for="{{ form.patient_name.id_for_label }}">{{ form.patient_name.label }}<span class="req">*</span></label>
+                  {{ form.patient_name }}
+                  {{ form.patient_name.errors }}
+                </div>
+                <div class="field {% if form.mobile.errors %}field-error{% endif %}">
+                  <label for="{{ form.mobile.id_for_label }}">{{ form.mobile.label }}<span class="req">*</span></label>
+                  {{ form.mobile }}
+                  <div class="helptext">Include your country code, e.g. +91 98765 43210.</div>
+                  {{ form.mobile.errors }}
+                </div>
+                <div class="field {% if form.email.errors %}field-error{% endif %}">
+                  <label for="{{ form.email.id_for_label }}">{{ form.email.label }}<span class="req">*</span></label>
+                  {{ form.email }}
+                  <div class="helptext">Your consultation PDF is emailed to this address.</div>
+                  {{ form.email.errors }}
+                </div>
+                <div class="field {% if form.age.errors %}field-error{% endif %}">
+                  <label for="{{ form.age.id_for_label }}">{{ form.age.label }}<span class="optional">optional</span></label>
+                  {{ form.age }}
+                  {{ form.age.errors }}
+                </div>
+                <div class="field {% if form.gender.errors %}field-error{% endif %}">
+                  <label for="{{ form.gender.id_for_label }}">{{ form.gender.label }}<span class="optional">optional</span></label>
+                  {{ form.gender }}
+                  {{ form.gender.errors }}
+                </div>
+                <div class="field span-2 {% if form.reason.errors %}field-error{% endif %}">
+                  <label for="{{ form.reason.id_for_label }}">{{ form.reason.label }}<span class="optional">optional</span></label>
+                  {{ form.reason }}
+                  <div class="helptext">A short note helps the clinician prepare for your visit.</div>
+                  {{ form.reason.errors }}
+                </div>
+              </div>
+
+              <div class="form-actions">
+                <button class="btn btn-primary btn-lg" type="submit">Send verification code &amp; continue</button>
+                <span class="small muted">We hold this slot for {{ hold_minutes }} minutes while you verify.</span>
+              </div>
+            </form>
+          </div>
+        </div>
+        {% else %}
+        <div class="card card-pad">
+          <div class="empty-state">
+            <strong>No free times on {{ selected_date|date:"l, j F Y" }}.</strong><br>
+            {% if not is_working_day %}
+              {{ clinic.name }} is closed on {{ selected_date|date:"l" }}s. Please choose another date above.
+            {% else %}
+              All slots on this day are booked or have passed. Please choose another date above.
+            {% endif %}
+          </div>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Summary sidebar -->
+      <aside class="stack">
+        <div class="card card-pad">
+          <h2 style="font-size:1.05rem">Appointment summary</h2>
+          <div class="booking-summary mt-2">
+            <div class="summary-row"><span class="k">Clinic</span><span class="v">{{ clinic.name }}</span></div>
+            <div class="summary-row"><span class="k">Clinician</span><span class="v">{{ clinician.full_name }}</span></div>
+            {% if clinician.specialization %}
+            <div class="summary-row"><span class="k">Specialization</span><span class="v">{{ clinician.specialization }}</span></div>
+            {% endif %}
+            <div class="summary-row"><span class="k">Date</span><span class="v">{{ selected_date|date:"D, j M Y" }}</span></div>
+            <div class="summary-row"><span class="k">Slot length</span><span class="v">{{ clinic.slot_minutes }} minutes</span></div>
+            <div class="summary-row"><span class="k">Clinic hours</span><span class="v">{{ clinic.hours_display }}</span></div>
+          </div>
+          {% if clinic.card_address %}
+          <hr class="divider" style="margin:14px 0">
+          <div class="small muted">{{ clinic.card_address }}</div>
+          {% endif %}
+        </div>
+
+        <div class="callout">
+          <strong>How confirmation works</strong>
+          <ol style="margin:8px 0 0;padding-left:18px;font-size:.88rem;line-height:1.55">
+            <li>Choose a time and enter your details.</li>
+            <li>Enter the 6-digit code sent to your <strong>email address</strong>.</li>
+            <li>Once your email is verified the slot is confirmed — until then it is held for {{ hold_minutes }} minutes.</li>
+            <li>After your visit, your prescription and advice arrive as a PDF by email (and an SMS link if available).</li>
+          </ol>
+        </div>
+
+        <div class="callout callout-neutral">
+          <strong>Privacy</strong>
+          <p class="small mb-0" style="margin-top:6px">
+            We only ask for what's needed to confirm your booking and send your record. Your details are kept for
+            {{ DATA_RETENTION_HOURS }} hours after your visit and then deleted.
+          </p>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+{% endblock %}

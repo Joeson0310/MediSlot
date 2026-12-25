@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Booking not available · {{ PLATFORM_NAME }}{% endblock %}
+
+{% block content %}
+<section class="section-tight" style="padding-top:36px">
+  <div class="container container-xs">
+    <div class="auth-card">
+      {% if appointment.status == "expired" %}
+        <span class="badge badge-amber mb-1">Hold expired</span>
+        <h1>This booking attempt has expired</h1>
+        <p class="muted">
+          We held the slot for a short time while waiting for your email verification code, but the hold has now lapsed
+          and the slot was released. If it is still free you can book it again.
+        </p>
+      {% elif appointment.status == "cancelled" %}
+        <span class="badge badge-red mb-1">Cancelled</span>
+        <h1>This booking was cancelled</h1>
+        <p class="muted">This booking is no longer active. You can start a new booking at any time.</p>
+      {% else %}
+        <span class="badge badge-gray mb-1">Not available</span>
+        <h1>Verification is no longer available</h1>
+        <p class="muted">This booking attempt can no longer be verified (its current status is “{{ appointment.get_status_display }}”).</p>
+      {% endif %}
+
+      <dl class="kv mt-2">
+        <dt>Reference</dt><dd class="mono">{{ appointment.reference }}</dd>
+        <dt>Clinic</dt><dd>{{ appointment.clinic.name }}</dd>
+        <dt>Clinician</dt><dd>{{ appointment.clinician_name }}</dd>
+        <dt>Requested time</dt><dd>{{ appointment.scheduled_at|date:"D, d M Y · h:i A" }}</dd>
+      </dl>
+
+      <div class="btn-row mt-3">
+        <a class="btn btn-primary" href="{% url 'booking:book_slot' appointment.clinic.slug appointment.clinician_id %}">Choose a new time</a>
+        <a class="btn btn-outline" href="{% url 'booking:clinic_detail' appointment.clinic.slug %}">Back to {{ appointment.clinic.name }}</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

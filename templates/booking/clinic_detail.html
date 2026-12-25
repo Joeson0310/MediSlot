@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}{{ clinic.name }} · Book an appointment · {{ PLATFORM_NAME }}{% endblock %}
+
+{% block content %}
+<section class="section-tight" style="padding-top:30px">
+  <div class="container">
+    <div class="small mb-2"><a href="{% url 'booking:clinic_list' %}">← All clinics</a></div>
+
+    <div class="card card-pad mb-3">
+      <div class="grid grid-2" style="gap:24px;align-items:center">
+        <div>
+          <span class="badge badge-teal mb-1">Step 2 of 3 · Choose a clinician</span>
+          <h1 style="font-size:clamp(1.6rem,2.8vw,2.1rem);margin-top:6px">{{ clinic.name }}</h1>
+          {% if clinic.card_address %}<p class="muted mb-2">{{ clinic.card_address }}</p>{% endif %}
+          <div class="btn-row small muted">
+            {% if clinic.phone %}<span>Phone: {{ clinic.phone }}</span>{% endif %}
+            {% if clinic.email %}<span>Email: {{ clinic.email }}</span>{% endif %}
+          </div>
+        </div>
+        <div class="clinic-meta">
+          <div class="row"><span class="k">Open</span><span>{{ clinic.hours_display }} · {{ clinic.working_days_display }}</span></div>
+          <div class="row"><span class="k">Slots</span><span>Every {{ clinic.slot_minutes }} minutes</span></div>
+          <div class="row"><span class="k">Booking</span><span>Up to {{ clinic.max_advance_days }} days ahead · held for 20 minutes while you verify</span></div>
+        </div>
+      </div>
+    </div>
+
+    <h2 style="font-size:1.3rem">Clinicians at this clinic</h2>
+    <p class="muted">Choose the clinician you'd like to see. You'll pick a date and time on the next screen.</p>
+
+    {% if clinicians %}
+    <div class="grid grid-2 mt-2">
+      {% for clinician in clinicians %}
+      <article class="card person-card">
+        <div class="person-head">
+          <span class="avatar" aria-hidden="true">{{ clinician.full_name|slice:":1" }}</span>
+          <div>
+            <h3>{{ clinician.full_name }}</h3>
+            <div class="small muted">{{ clinician.specialization|default:"General consultation" }}</div>
+          </div>
+        </div>
+        <div class="clinic-meta">
+          <div class="row">
+            <span class="k">Next free</span>
+            <span>
+              {% if clinician.next_available %}
+                {{ clinician.next_available|date:"D, d M Y · h:i A" }}
+              {% else %}
+                No open slots in the next {{ clinic.max_advance_days }} days
+              {% endif %}
+            </span>
+          </div>
+        </div>
+        <div class="clinic-card-foot">
+          <span class="small muted">Email OTP required to confirm</span>
+          {% if clinician.next_available %}
+            <a class="btn btn-primary" href="{% url 'booking:book_slot' clinic.slug clinician.user_id %}?date={{ clinician.next_available|date:'Y-m-d' }}">See times</a>
+          {% else %}
+            <a class="btn btn-outline" href="{% url 'booking:book_slot' clinic.slug clinician.user_id %}">View calendar</a>
+          {% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state mt-2">
+      No clinicians are approved at this clinic yet, so appointments can't be booked right now.
+      Please try another clinic.
+      <div class="mt-2"><a class="btn btn-outline" href="{% url 'booking:clinic_list' %}">See other clinics</a></div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

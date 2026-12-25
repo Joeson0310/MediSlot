@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Registration received · {{ PLATFORM_NAME }}{% endblock %}
+
+{% block content %}
+<section class="auth-wrap">
+  <div class="container container-xs">
+    <div class="auth-card">
+      <div class="step-num" style="width:44px;height:44px;font-size:1.2rem;border-radius:12px">✓</div>
+      <h1>Registration received</h1>
+      <p class="muted">
+        Thank you, {{ profile.full_name }}. Your request to join <strong>{{ clinic.name }}</strong> has been sent to the
+        clinic administrator for approval.
+      </p>
+      <dl class="kv mt-2">
+        <dt>Login ID</dt><dd class="mono">{{ login_id }}</dd>
+        <dt>Clinic</dt><dd>{{ clinic.name }}</dd>
+        <dt>Specialization</dt><dd>{{ profile.specialization|default:"—" }}</dd>
+        <dt>Status</dt><dd><span class="badge badge-amber">Pending approval</span></dd>
+      </dl>
+      <div class="callout mt-3">
+        <strong>What happens next?</strong> You can't sign in until the administrator approves your registration.
+        Once approved, you'll receive an email and can sign in with your login ID. If you're approved, your first
+        sign-in starts a working session; a PDF report of that session is emailed to you when you end your shift.
+      </div>
+      <div class="btn-row mt-3">
+        <a class="btn btn-primary" href="{% url 'core:home' %}">Back to home</a>
+        {% if DEV_OUTBOX_VIEW %}<a class="btn btn-outline" href="{% url 'dev_outbox' %}">Dev outbox</a>{% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

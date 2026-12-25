@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block nav %}
+<header class="topbar">
+  <div class="container topbar-inner">
+    <a class="brand" href="{% url 'clinician:dashboard' %}">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M9.5 3h5v6.5H21v5h-6.5V21h-5v-6.5H3v-5h6.5z"/></svg></span>
+      <span>{{ PLATFORM_NAME }}<small>Clinician portal</small></span>
+    </a>
+    <div class="nav-user">
+      <div class="nav-user-name">
+        <strong>{{ current_clinician_profile.full_name }}</strong>
+        {{ current_clinician_profile.clinic.name }}{% if current_clinician_profile.specialization %} · {{ current_clinician_profile.specialization }}{% endif %}
+      </div>
+      <form method="post" action="{% url 'clinician:end_shift' %}" data-confirm="End your shift and sign out? Your session report PDF will be generated and emailed to you, and you'll be signed out.">
+        {% csrf_token %}
+        <button class="btn btn-outline btn-sm" type="submit">End shift &amp; sign out</button>
+      </form>
+    </div>
+  </div>
+</header>
+{% endblock %}
+
+{% block footer %}
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <div style="max-width:62ch">
+      <strong style="color:var(--ink)">{{ PLATFORM_NAME }} · Clinician portal.</strong>
+      Every consultation and action in a session is compiled into a PDF and emailed to you when the shift ends.
+      Sessions left open are closed automatically after {{ SHIFT_TIMEOUT_HOURS|default:"12" }} hours.
+      Clinical data is kept online for {{ DATA_RETENTION_HOURS }} hours only.
+    </div>
+    <div class="footer-links">
+      <a href="{% url 'clinician:dashboard' %}">Dashboard</a>
+      <a href="{% url 'core:home' %}">Public site</a>
+      {% if DEV_OUTBOX_VIEW %}<a href="{% url 'dev_outbox' %}">Dev outbox</a>{% endif %}
+    </div>
+  </div>
+</footer>
+{% endblock %}

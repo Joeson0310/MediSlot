@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · {{ PLATFORM_NAME }}{% endblock %}
+
+{% block content %}
+<section class="section-tight" style="padding-top:44px">
+  <div class="container container-xs">
+    <div class="auth-card">
+      <span class="badge badge-amber mb-1">Link unavailable</span>
+      <h1 style="font-size:1.5rem">{{ title }}</h1>
+      <p class="muted">{{ detail }}</p>
+      <div class="callout callout-neutral mt-2">
+        <strong>Looking for your record?</strong>
+        Check the most recent email from the clinic — the PDF attached to that email is your permanent copy and never
+        expires. If you need another copy, contact the clinic directly.
+      </div>
+      <div class="btn-row mt-3">
+        <a class="btn btn-primary" href="{% url 'core:home' %}">Back to {{ PLATFORM_NAME }}</a>
+        <a class="btn btn-outline" href="{% url 'booking:clinic_list' %}">Book an appointment</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

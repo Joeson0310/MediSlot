@@ -1,0 +1,111 @@
+{% extends "manage/base_manage.html" %}
+{% block title %}Clinics · Administration · {{ PLATFORM_NAME }}{% endblock %}
+
+{% block content %}
+<section class="section-tight" style="padding-top:28px">
+  <div class="container">
+    <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-end" class="mb-3">
+      <div>
+        <h1 style="font-size:clamp(1.5rem,2.6vw,1.95rem)">Clinics</h1>
+        <p class="muted mb-0">
+          Every clinic has its own working hours, slot length, clinicians, appointments and audit digest.
+          Add as many clinics as you run — each one is bookable on the public site as soon as it is active and has an approved clinician.
+        </p>
+      </div>
+      <a class="btn btn-primary" href="{% url 'manage:clinic_new' %}">New clinic</a>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>All clinics <span class="pill">{{ clinics|length }}</span></h2>
+        <span class="small muted">Audit digests are emailed every {{ AUDIT_INTERVAL_MINUTES }} minutes</span>
+      </div>
+      {% if clinics %}
+      <div class="card-body" style="padding:0">
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Clinic</th>
+                <th>Schedule</th>
+                <th>Clinicians</th>
+                <th>Audit digest recipients</th>
+                <th>Next digest</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for clinic in clinics %}
+              <tr>
+                <td>
+                  <div class="cell-main">{{ clinic.name }}</div>
+                  {% if clinic.card_address %}<div class="cell-sub">{{ clinic.card_address }}</div>{% endif %}
+                  <div class="cell-sub">
+                    {% if clinic.phone %}{{ clinic.phone }}{% endif %}{% if clinic.phone and clinic.email %} · {% endif %}{% if clinic.email %}{{ clinic.email }}{% endif %}
+                  </div>
+                  <div style="margin-top:6px">
+                    {% if clinic.is_active %}<span class="badge badge-green">Active</span>{% else %}<span class="badge badge-gray">Inactive — hidden from booking</span>{% endif %}
+                  </div>
+                </td>
+                <td class="small">
+                  <div>{{ clinic.hours_display }}</div>
+                  <div class="cell-sub">{{ clinic.working_days_display }} · {{ clinic.slot_minutes }}-minute slots</div>
+                  <div class="cell-sub">Bookable up to {{ clinic.max_advance_days }} days ahead</div>
+                </td>
+                <td class="small">
+                  <div class="strong">{{ clinic.approved_count }} approved</div>
+                  {% if clinic.pending_count %}
+                  <div class="cell-sub"><a href="{% url 'manage:clinicians' %}?clinic={{ clinic.pk }}&amp;status=pending">{{ clinic.pending_count }} pending approval</a></div>
+                  {% endif %}
+                </td>
+                <td class="small">
+                  {% if clinic.audit_recipient_list %}
+                    {% for addr in clinic.audit_recipient_list %}<div>{{ addr }}</div>{% endfor %}
+                    <div class="cell-sub">+ all administrator emails</div>
+                  {% else %}
+                    <span class="muted">Administrators only</span>
+                  {% endif %}
+                </td>
+                <td class="small nowrap">
+                  {% if clinic.last_digest_at %}
+                    <div>Last: {{ clinic.last_digest_at|date:"d M · H:i" }}</div>
+                  {% else %}
+                    <div class="muted">Never digested</div>
+                  {% endif %}
+                  <div style="margin-top:4px">
+                    {% if clinic.next_digest <= now %}<span class="badge badge-amber">Due now</span>{% else %}<span class="muted">Next {{ clinic.next_digest|date:"d M · H:i" }}</span>{% endif %}
+                  </div>
+                </td>
+                <td class="actions">
+                  <div class="row-forms" style="justify-content:flex-end">
+                    {% if clinic.is_active %}
+                    <a class="btn btn-outline btn-sm" href="{% url 'booking:clinic_detail' clinic.slug %}">Public page</a>
+                    {% endif %}
+                    <a class="btn btn-outline btn-sm" href="{% url 'manage:clinic_edit' clinic.pk %}">Edit</a>
+                  </div>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {% else %}
+      <div class="card-body">
+        <div class="empty-state">
+          No clinics yet. Create your first clinic to start approving clinicians and taking bookings.
+          <div class="mt-2"><a class="btn btn-primary" href="{% url 'manage:clinic_new' %}">Create a clinic</a></div>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="callout callout-neutral mt-3">
+      <strong>How multi-clinic works:</strong> clinicians register against a single clinic and its administrator approves them;
+      patients book a clinic, then a clinician at that clinic. Each clinic's audit events go to its own recipients plus all
+      administrators in the 4-hourly digest. Platform events (administrator sign-ins, clinic changes) go in a separate
+      platform digest to administrators.
+    </div>
+  </div>
+</section>
+{% endblock %}

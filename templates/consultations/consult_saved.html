@@ -1,0 +1,76 @@
+{% extends "consultations/base_portal.html" %}
+{% block title %}Consultation recorded · {{ appointment.patient_name }} · {{ PLATFORM_NAME }}{% endblock %}
+
+{% block content %}
+<section class="section-tight" style="padding-top:28px">
+  <div class="container container-narrow">
+    <div class="card">
+      <div class="ticket-head">
+        <div>
+          <h1>Consultation recorded</h1>
+          <p>{{ appointment.patient_name }} · {{ appointment.reference }} · {{ consultation.created_at|date:"D, d M Y · h:i A" }}</p>
+        </div>
+        <div class="ticket-ref">
+          <span class="k">Status</span>
+          <span class="v" style="font-size:.95rem">{% if delivered %}PDF sent{% else %}Retry pending{% endif %}</span>
+        </div>
+      </div>
+      <div class="ticket-body">
+        {% if delivered %}
+        <div class="alert alert-success mb-3">
+          <span class="alert-icon">✓</span>
+          <div>
+            The patient's copy has been emailed to <strong>{{ appointment.email }}</strong> with the PDF attached, and an
+            SMS with a download link was sent to <strong>{{ appointment.mobile }}</strong>.
+          </div>
+        </div>
+        {% else %}
+        <div class="alert alert-warning mb-3">
+          <span class="alert-icon">!</span>
+          <div>
+            The consultation is saved and the appointment is completed, but the patient's copy could not be emailed right
+            now. It will be retried automatically. You can download the PDF below in the meantime.
+          </div>
+        </div>
+        {% endif %}
+
+        <div class="report-box mb-3">
+          <div>
+            <h3>Patient's consultation PDF</h3>
+            <p>
+              Prescription, advice and notes. The download link is valid for {{ DATA_RETENTION_HOURS }} hours;
+              the emailed PDF is the patient's lasting copy.
+            </p>
+          </div>
+          <div class="btn-row">
+            <a class="btn btn-primary" href="{{ download_url }}" target="_blank" rel="noopener">View PDF</a>
+            <a class="btn btn-outline" href="{{ download_url }}&amp;download=1">Download PDF</a>
+          </div>
+        </div>
+
+        <div class="rx-section">
+          <h3>Prescription</h3>
+          <p class="rx-text">{{ consultation.prescription }}</p>
+        </div>
+        {% if consultation.advice %}
+        <div class="rx-section">
+          <h3>Advice</h3>
+          <p class="rx-text">{{ consultation.advice }}</p>
+        </div>
+        {% endif %}
+        {% if consultation.notes %}
+        <div class="rx-section">
+          <h3>Other notes</h3>
+          <p class="rx-text">{{ consultation.notes }}</p>
+        </div>
+        {% endif %}
+
+        <div class="btn-row mt-3">
+          <a class="btn btn-primary" href="{% url 'clinician:dashboard' %}">Back to today's clinic</a>
+          <a class="btn btn-outline" href="{% url 'clinician:consultation_detail' consultation.pk %}">Consultation details</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

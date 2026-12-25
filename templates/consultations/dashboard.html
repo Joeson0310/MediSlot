@@ -1,0 +1,234 @@
+{% extends "consultations/base_portal.html" %}
+{% block title %}Today's clinic · {{ PLATFORM_NAME }}{% endblock %}
+
+{% block content %}
+<section class="section-tight" style="padding-top:28px">
+  <div class="container">
+    <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-end" class="mb-3">
+      <div>
+        <span class="eyebrow" style="margin-bottom:10px"><span class="eyebrow-dot"></span> {{ session.clinic.name }}</span>
+        <h1 style="font-size:clamp(1.6rem,2.8vw,2.1rem);margin-top:8px">Today's clinic · {{ today|date:"l, j F Y" }}</h1>
+        <p class="muted mb-0">
+          Session #{{ session.pk }} started {{ session.login_at|date:"h:i A" }}.
+          Check patients in as they arrive, then record the consultation — the patient gets a PDF copy straight away.
+        </p>
+      </div>
+      <div class="btn-row">
+        <a class="btn btn-outline btn-sm" href="{% url 'core:home' %}">Public site</a>
+      </div>
+    </div>
+
+    <div class="stat-grid mb-3">
+      <div class="stat is-teal">
+        <div class="label">Today's appointments</div>
+        <div class="value">{{ counts.total }}</div>
+        <div class="hint">Booked, waiting, done or closed</div>
+      </div>
+      <div class="stat" style="border-color:var(--amber-line);background:linear-gradient(180deg,#fffdf5,#fff)">
+        <div class="label">Waiting now</div>
+        <div class="value">{{ counts.waiting }}</div>
+        <div class="hint">Checked in — ready to consult</div>
+      </div>
+      <div class="stat">
+        <div class="label">Still to arrive</div>
+        <div class="value">{{ counts.booked }}</div>
+        <div class="hint">Booked for later today</div>
+      </div>
+      <div class="stat">
+        <div class="label">Completed</div>
+        <div class="value">{{ counts.completed }}</div>
+        <div class="hint">PDF copy sent to each patient</div>
+      </div>
+    </div>
+
+    <div class="grid grid-sidebar">
+      <div class="stack">
+        <!-- Waiting now -->
+        <div class="card">
+          <div class="card-head">
+            <h2>Waiting now</h2>
+            <span class="badge {% if waiting %}badge-amber{% else %}badge-gray{% endif %}">{{ waiting|length }} checked in</span>
+          </div>
+          <div class="card-body">
+            {% if waiting %}
+              {% for appointment in waiting %}
+              <div class="queue-item">
+                <div class="queue-main">
+                  <span class="time-chip">{{ appointment.scheduled_at|date:"h:i A" }}</span>
+                  <div>
+                    <div class="queue-name">{{ appointment.patient_name }}</div>
+                    <div class="queue-meta">
+                      {{ appointment.reference }}
+                      {% if appointment.age is not None %} · {{ appointment.age }} yrs{% endif %}
+                      {% if appointment.gender %} · {{ appointment.get_gender_display }}{% endif %}
+                      <br>Checked in at {{ appointment.checked_in_at|date:"h:i A" }}
+                      {% if appointment.reason %}<br>Reason: {{ appointment.reason }}{% endif %}
+                    </div>
+                  </div>
+                </div>
+                <div class="queue-actions">
+                  <a class="btn btn-primary btn-sm" href="{% url 'clinician:consult' appointment.pk %}">Start consultation</a>
+                </div>
+              </div>
+              {% endfor %}
+            {% else %}
+              <div class="empty-state">No one is waiting. Check in a patient from today's schedule below when they arrive.</div>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Today's schedule -->
+        <div class="card">
+          <div class="card-head">
+            <h2>Today's schedule</h2>
+            <span class="small muted">Times shown in clinic local time</span>
+          </div>
+          <div class="card-body">
+            {% if todays %}
+              {% for appointment in todays %}
+              <div class="queue-item">
+                <div class="queue-main">
+                  <span class="time-chip">{{ appointment.scheduled_at|date:"h:i A" }}</span>
+                  <div>
+                    <div class="queue-name">
+                      {{ appointment.patient_name }}
+                      {% if appointment.status == "booked" %}<span class="badge badge-blue" style="margin-left:4px">Booked</span>
+                      {% elif appointment.status == "checked_in" %}<span class="badge badge-amber" style="margin-left:4px">Checked in</span>
+                      {% elif appointment.status == "completed" %}<span class="badge badge-green" style="margin-left:4px">Completed</span>
+                      {% elif appointment.status == "cancelled" %}<span class="badge badge-red" style="margin-left:4px">Cancelled</span>
+                      {% elif appointment.status == "no_show" %}<span class="badge badge-gray" style="margin-left:4px">No show</span>
+                      {% endif %}
+                    </div>
+                    <div class="queue-meta">
+                      {{ appointment.reference }}
+                      {% if appointment.age is not None %} · {{ appointment.age }} yrs{% endif %}
+                      {% if appointment.gender %} · {{ appointment.get_gender_display }}{% endif %}
+                      {% if appointment.reason %}<br>Reason: {{ appointment.reason }}{% endif %}
+                      {% if appointment.status == "cancelled" and appointment.cancelled_by %}<br>Cancelled by {{ appointment.cancelled_by }}{% endif %}
+                    </div>
+                  </div>
+                </div>
+                <div class="queue-actions">
+                  {% if appointment.status == "booked" %}
+                  <form method="post" action="{% url 'clinician:check_in' appointment.pk %}">
+                    {% csrf_token %}
+                    <button class="btn btn-primary btn-sm" type="submit">Check in</button>
+                  </form>
+                  {% elif appointment.status == "checked_in" %}
+                  <a class="btn btn-primary btn-sm" href="{% url 'clinician:consult' appointment.pk %}">Start consultation</a>
+                  {% elif appointment.status == "completed" %}
+                    {% if appointment.consultation %}
+                    <a class="btn btn-outline btn-sm" href="{% url 'clinician:consultation_detail' appointment.consultation.pk %}">View record</a>
+                    {% endif %}
+                  {% endif %}
+                </div>
+              </div>
+              {% endfor %}
+            {% else %}
+              <div class="empty-state">
+                No appointments are scheduled for today yet.
+                {% if upcoming %} Your next appointment is {{ upcoming.0.scheduled_at|date:"D, d M · h:i A" }}.{% endif %}
+              </div>
+            {% endif %}
+          </div>
+          {% if counts.cancelled or counts.no_show %}
+          <div class="card-foot">
+            Today's closed appointments: {{ counts.cancelled }} cancelled, {{ counts.no_show }} no-show.
+          </div>
+          {% endif %}
+        </div>
+
+        <!-- Upcoming -->
+        {% if upcoming %}
+        <div class="card">
+          <div class="card-head">
+            <h2>Coming up</h2>
+            <span class="small muted">Booked appointments after today</span>
+          </div>
+          <div class="card-body">
+            {% for appointment in upcoming %}
+            <div class="queue-item">
+              <div class="queue-main">
+                <span class="time-chip" style="min-width:110px">{{ appointment.scheduled_at|date:"D d M" }}</span>
+                <div>
+                  <div class="queue-name">{{ appointment.patient_name }}</div>
+                  <div class="queue-meta">
+                    {{ appointment.scheduled_at|date:"h:i A" }} · {{ appointment.reference }}
+                    {% if appointment.reason %}<br>Reason: {{ appointment.reason }}{% endif %}
+                  </div>
+                </div>
+              </div>
+              <div class="queue-actions"><span class="badge badge-blue">Booked</span></div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Sidebar -->
+      <aside class="stack">
+        <div class="card card-pad">
+          <h2 style="font-size:1.05rem">This session</h2>
+          <p class="small muted">
+            Signed in {{ session.login_at|date:"d M Y · h:i A" }}. When you end your shift, a PDF listing every
+            consultation and action below is emailed to {{ profile.email }}.
+          </p>
+          <hr class="divider" style="margin:14px 0">
+          <h3 style="font-size:.82rem;text-transform:uppercase;letter-spacing:.07em;color:var(--teal-800);margin-bottom:8px">
+            Consultations recorded ({{ session_consultations|length }})
+          </h3>
+          {% if session_consultations %}
+            <ul class="timeline">
+              {% for consultation in session_consultations %}
+              <li>
+                <span class="t">{{ consultation.created_at|date:"h:i A" }}</span>
+                <div class="what">
+                  <strong><a href="{% url 'clinician:consultation_detail' consultation.pk %}">{{ consultation.appointment.patient_name }}</a></strong>
+                  <span class="mono">{{ consultation.appointment.reference }}</span>
+                </div>
+              </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="small muted mb-0">None yet — completed consultations will appear here.</p>
+          {% endif %}
+        </div>
+
+        <div class="card card-pad">
+          <h3 style="font-size:.82rem;text-transform:uppercase;letter-spacing:.07em;color:var(--teal-800);margin-bottom:10px">Session activity</h3>
+          {% if session_actions %}
+            <ul class="timeline">
+              {% for action in session_actions %}
+              <li>
+                <span class="t">{{ action.created_at|date:"h:i A" }}</span>
+                <div class="what">
+                  <strong>{{ action.get_action_display }}</strong>
+                  {% if action.description %}<span>{{ action.description }}</span>{% endif %}
+                </div>
+              </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="small muted mb-0">No actions recorded yet.</p>
+          {% endif %}
+        </div>
+
+        <div class="callout">
+          <strong>Session report &amp; retention</strong>
+          <p class="small mb-0" style="margin-top:6px">
+            End your shift from the top-right button to generate and email your session report PDF. If you forget to
+            sign out, the session closes automatically after {{ shift_timeout_hours }} hours and the report is still emailed.
+            Records stay online for {{ retention_hours }} hours after the session ends.
+          </p>
+        </div>
+
+        <form method="post" action="{% url 'clinician:end_shift' %}" data-confirm="End your shift and sign out? Your session report PDF will be generated and emailed to you.">
+          {% csrf_token %}
+          <button class="btn btn-outline btn-block" type="submit">End shift &amp; email my report</button>
+        </form>
+      </aside>
+    </div>
+  </div>
+</section>
+{% endblock %}

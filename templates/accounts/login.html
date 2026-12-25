@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Sign in · {{ PLATFORM_NAME }}{% endblock %}
+
+{% block content %}
+<section class="auth-wrap">
+  <div class="container container-xs">
+    <div class="auth-card">
+      <span class="badge badge-teal mb-1">Staff access</span>
+      <h1>Sign in</h1>
+      <p class="muted">Administrators and approved clinicians sign in here. Patients don't need an account — <a href="{% url 'booking:clinic_list' %}">book an appointment</a> instead.</p>
+
+      {% if form.non_field_errors %}
+      <div class="alert alert-error mb-2"><span class="alert-icon">!</span><div>{{ form.non_field_errors }}</div></div>
+      {% endif %}
+
+      <form method="post" novalidate>
+        {% csrf_token %}
+        <div class="field {% if form.login_id.errors %}field-error{% endif %}">
+          <label for="{{ form.login_id.id_for_label }}">{{ form.login_id.label }}</label>
+          {{ form.login_id }}
+          {{ form.login_id.errors }}
+        </div>
+        <div class="field {% if form.password.errors %}field-error{% endif %}">
+          <label for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
+          {{ form.password }}
+          {{ form.password.errors }}
+        </div>
+        <button class="btn btn-primary btn-block btn-lg" type="submit">Sign in</button>
+      </form>
+
+      <div class="auth-alt">New clinician? <a href="{% url 'accounts:clinician_register' %}">Register for approval</a></div>
+
+      {% if DEV_OUTBOX_VIEW %}
+      <div class="demo-box">
+        <strong>Demo accounts</strong> (after <code>python manage.py seed_demo</code>):<br>
+        Administrator — <code>admin</code> / <code>Admin@12345</code><br>
+        Clinician — <code>dr.arun</code> / <code>Doctor@123</code><br>
+        Pending approval — <code>dr.karthik</code> / <code>Doctor@123</code>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

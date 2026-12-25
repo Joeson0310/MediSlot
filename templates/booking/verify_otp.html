@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Verify your email · {{ PLATFORM_NAME }}{% endblock %}
+
+{% block content %}
+<section class="section-tight" style="padding-top:30px">
+  <div class="container container-narrow">
+    <div class="mb-2">
+      <span class="eyebrow"><span class="eyebrow-dot"></span> One last step</span>
+      <h1 style="font-size:clamp(1.55rem,2.6vw,2rem);margin-top:6px">Verify your email</h1>
+      <p class="muted">
+        We've sent a 6-digit code to <strong>{{ appointment.email }}</strong>.
+        Enter it below to confirm your appointment.
+      </p>
+    </div>
+
+    <div class="card card-pad mb-2">
+      <div class="booking-summary" style="gap:8px">
+        <div class="summary-row" style="padding-bottom:8px"><span class="k">Booking reference</span><span class="v mono">{{ appointment.reference }}</span></div>
+        <div class="summary-row" style="padding-bottom:8px"><span class="k">Clinic</span><span class="v">{{ appointment.clinic.name }}</span></div>
+        <div class="summary-row" style="padding-bottom:8px"><span class="k">Clinician</span><span class="v">{{ appointment.clinician_name }}</span></div>
+        <div class="summary-row" style="padding-bottom:8px"><span class="k">Date &amp; time</span><span class="v">{{ appointment.scheduled_at|date:"D, d M Y · h:i A" }}</span></div>
+        <div class="summary-row" style="padding-bottom:0"><span class="k">Patient</span><span class="v">{{ appointment.patient_name }}</span></div>
+      </div>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+      <div class="verify-timer" data-hold-expires="{{ expires_in_seconds }}">
+        <span>Slot held for</span> <strong>--:--</strong>
+      </div>
+      <span class="small muted">The code is valid for {{ otp_valid_minutes }} minutes.</span>
+    </div>
+
+    <div class="alert alert-warning mb-2" data-hold-expired hidden>
+      <span class="alert-icon">!</span>
+      <div>
+        Your hold on this slot has expired. If you submit now the booking may no longer be available —
+        <a href="{% url 'booking:book_slot' appointment.clinic.slug appointment.clinician_id %}">start a new booking</a>.
+      </div>
+    </div>
+
+    <div class="card card-pad">
+      <form method="post" action="{% url 'booking:verify_otp' appointment.reference %}" id="otp-form" novalidate>
+        {% csrf_token %}
+
+        <div class="otp-card {% if email_verified %}is-verified{% endif %}" style="max-width:520px;margin:0 auto">
+          <div class="otp-card-head">
+            <h3>Email code</h3>
+            {% if email_verified %}
+              <span class="badge badge-green">✓ Verified</span>
+            {% else %}
+              <span class="badge badge-blue">Pending</span>
+            {% endif %}
+          </div>
+          {% if email_verified %}
+            <p class="small mb-0" style="color:#166534">Your email address is verified.</p>
+          {% else %}
+            <div class="otp-dest">Sent to <strong>{{ masked_email }}</strong></div>
+            <div class="field {% if form.email_code.errors %}field-error{% endif %}" style="margin-bottom:6px">
+              <label class="field-label" for="{{ form.email_code.id_for_label }}">{{ form.email_code.label }}</label>
+              {{ form.email_code }}
+              {{ form.email_code.errors }}
+            </div>
+            <button class="resend-btn" type="submit" formaction="{% url 'booking:resend_otp' appointment.reference 'email' %}" formmethod="post" formnovalidate>Resend email code</button>
+          {% endif %}
+        </div>
+
+        <div class="form-actions">
+          <button class="btn btn-primary btn-lg" type="submit">Verify &amp; confirm appointment</button>
+          <span class="small muted">You can request a new code once every {{ cooldown }} seconds.</span>
+        </div>
+      </form>
+    </div>
+
+    {% if DEV_OUTBOX_VIEW %}
+    <div class="callout callout-neutral mt-3">
+      <strong>Development mode:</strong> when the dev outbox email backend is active, emails aren't really sent outside the app. Open the
+      <a href="{% url 'dev_outbox' %}">dev outbox</a> to read the latest codes.
+    </div>
+    {% endif %}
+
+    <p class="small muted mt-3">
+      Wrong details or want a different time? <a href="{% url 'booking:book_slot' appointment.clinic.slug appointment.clinician_id %}">Start a new booking</a> —
+      unverified bookings expire automatically.
+    </p>
+  </div>
+</section>
+{% endblock %}

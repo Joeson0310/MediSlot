@@ -1,0 +1,103 @@
+{% extends "consultations/base_portal.html" %}
+{% block title %}Consultation · {{ appointment.patient_name }} · {{ PLATFORM_NAME }}{% endblock %}
+
+{% block content %}
+<section class="section-tight" style="padding-top:28px">
+  <div class="container">
+    <div class="small mb-2"><a href="{% url 'clinician:dashboard' %}">← Back to today's clinic</a></div>
+    <div class="grid grid-sidebar">
+      <div class="stack">
+        <div>
+          <span class="eyebrow"><span class="eyebrow-dot"></span> Consultation record · {{ appointment.reference }}</span>
+          <h1 style="font-size:clamp(1.5rem,2.6vw,1.95rem);margin-top:8px">{{ appointment.patient_name }}</h1>
+          <p class="muted mb-0">
+            Recorded {{ consultation.created_at|date:"D, d M Y · h:i A" }} · {{ appointment.clinic.name }}
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Clinical record</h2>
+            <span class="badge badge-green">Completed</span>
+          </div>
+          <div class="card-body">
+            <div class="rx-section" style="margin-top:0;padding-top:0;border-top:0">
+              <h3>Prescription</h3>
+              <p class="rx-text">{{ consultation.prescription }}</p>
+            </div>
+            <div class="rx-section">
+              <h3>Advice</h3>
+              {% if consultation.advice %}
+                <p class="rx-text">{{ consultation.advice }}</p>
+              {% else %}
+                <p class="small muted mb-0">No advice was recorded.</p>
+              {% endif %}
+            </div>
+            <div class="rx-section">
+              <h3>Other notes</h3>
+              {% if consultation.notes %}
+                <p class="rx-text">{{ consultation.notes }}</p>
+              {% else %}
+                <p class="small muted mb-0">No additional notes were recorded.</p>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        <div class="card card-pad">
+          <h2 style="font-size:1.05rem">Patient copy delivery</h2>
+          <dl class="kv mt-2">
+            <dt>Email</dt><dd>{{ appointment.email }}</dd>
+            <dt>Mobile</dt><dd>{{ appointment.mobile }}</dd>
+            <dt>Status</dt>
+            <dd>
+              {% if consultation.patient_pdf_sent_at %}
+                <span class="badge badge-green">Emailed {{ consultation.patient_pdf_sent_at|date:"d M Y · h:i A" }}</span>
+              {% else %}
+                <span class="badge badge-amber">Pending — will be retried automatically</span>
+              {% endif %}
+            </dd>
+            <dt>Attempts</dt><dd>{{ consultation.patient_pdf_attempts }}</dd>
+            {% if consultation.patient_pdf_last_error and not consultation.patient_pdf_sent_at %}
+            <dt>Last error</dt><dd class="small muted">{{ consultation.patient_pdf_last_error }}</dd>
+            {% endif %}
+          </dl>
+        </div>
+      </div>
+
+      <aside class="stack">
+        <div class="card card-pad">
+          <h2 style="font-size:1.05rem">Patient &amp; appointment</h2>
+          <dl class="kv mt-2">
+            <dt>Name</dt><dd>{{ appointment.patient_name }}</dd>
+            <dt>Reference</dt><dd class="mono">{{ appointment.reference }}</dd>
+            <dt>Scheduled</dt><dd>{{ appointment.scheduled_at|date:"D, d M Y · h:i A" }}</dd>
+            <dt>Checked in</dt><dd>{{ appointment.checked_in_at|date:"h:i A" }}</dd>
+            <dt>Completed</dt><dd>{{ appointment.completed_at|date:"h:i A" }}</dd>
+            <dt>Age</dt><dd>{% if appointment.age is not None %}{{ appointment.age }} years{% else %}—{% endif %}</dd>
+            <dt>Gender</dt><dd>{{ appointment.get_gender_display|default:"—" }}</dd>
+            <dt>Reason for visit</dt><dd>{{ appointment.reason|default:"—" }}</dd>
+          </dl>
+        </div>
+
+        <div class="card card-pad">
+          <h3 style="font-size:.82rem;text-transform:uppercase;letter-spacing:.07em;color:var(--teal-800);margin-bottom:10px">Download</h3>
+          <p class="small muted">The PDF is generated from the saved record. Links stay valid for {{ DATA_RETENTION_HOURS }} hours.</p>
+          <div class="btn-row">
+            <a class="btn btn-primary btn-sm" href="{{ download_url }}" target="_blank" rel="noopener">View PDF</a>
+            <a class="btn btn-outline btn-sm" href="{{ download_url }}&amp;download=1">Download PDF</a>
+          </div>
+        </div>
+
+        <div class="callout callout-neutral">
+          <strong>Retention</strong>
+          <p class="small mb-0" style="margin-top:6px">
+            This consultation is kept on the website for {{ DATA_RETENTION_HOURS }} hours and then deleted. It is also
+            included in your session report PDF when you end your shift.
+          </p>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+{% endblock %}

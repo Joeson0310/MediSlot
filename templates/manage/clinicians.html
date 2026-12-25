@@ -1,0 +1,152 @@
+{% extends "manage/base_manage.html" %}
+{% block title %}Clinicians · Administration · {{ PLATFORM_NAME }}{% endblock %}
+
+{% block content %}
+<section class="section-tight" style="padding-top:28px">
+  <div class="container">
+    <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-end" class="mb-3">
+      <div>
+        <h1 style="font-size:clamp(1.5rem,2.6vw,1.95rem)">Clinicians</h1>
+        <p class="muted mb-0">
+          Review registrations, approve or reject applicants, and suspend or reinstate approved clinicians.
+          Clinicians can only sign in once approved. Suspending someone closes any open session and emails their session report.
+        </p>
+      </div>
+      <a class="btn btn-primary" href="{% url 'manage:clinician_new' %}">Add clinician</a>
+    </div>
+
+    {% if counts.pending %}
+    <div class="alert alert-warning mb-3">
+      <span class="alert-icon">!</span>
+      <div>
+        <strong>{{ counts.pending }} registration{{ counts.pending|pluralize }} awaiting review.</strong>
+        Pending applicants cannot sign in until you approve or reject them.
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card-head" style="gap:14px">
+        <div class="tabs" role="tablist" aria-label="Filter by status">
+          {% for tab in tabs %}
+          <a class="tab {% if tab.active %}active{% endif %}"
+             href="?{% if tab.value %}status={{ tab.value }}{% endif %}{% if tab.value and clinic_id %}&amp;{% endif %}{% if clinic_id %}clinic={{ clinic_id }}{% endif %}">
+            {{ tab.label }} <span class="n">{{ tab.count }}</span>
+          </a>
+          {% endfor %}
+        </div>
+        <form method="get" action="{% url 'manage:clinicians' %}" class="filter-bar" style="align-items:center">
+          {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+          <label class="small muted" for="clinic-filter">Clinic</label>
+          <select name="clinic" id="clinic-filter" style="min-width:180px;padding:7px 10px;font-size:.88rem">
+            <option value="">All clinics</option>
+            {% for clinic in clinics %}
+            <option value="{{ clinic.pk }}" {% if clinic_id == clinic.pk|stringformat:"s" %}selected{% endif %}>{{ clinic.name }}</option>
+            {% endfor %}
+          </select>
+          <button class="btn btn-outline btn-sm" type="submit">Filter</button>
+          {% if clinic_id %}<a class="btn btn-ghost btn-sm" href="{% url 'manage:clinicians' %}{% if status %}?status={{ status }}{% endif %}">Clear</a>{% endif %}
+        </form>
+      </div>
+
+      {% if profiles %}
+      <div class="card-body" style="padding:0">
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Clinician</th>
+                <th>Login &amp; clinic</th>
+                <th>Status</th>
+                <th>Registered</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for profile in profiles %}
+              <tr>
+                <td>
+                  <div class="cell-main">{{ profile.full_name }}</div>
+                  <div class="cell-sub">{{ profile.specialization|default:"General consultation" }}</div>
+                  <div class="cell-sub">{{ profile.email }}</div>
+                  <div class="cell-sub">{{ profile.phone }}</div>
+                </td>
+                <td class="small">
+                  <div class="mono strong">{{ profile.user.username }}</div>
+                  <div class="cell-sub">{{ profile.clinic.name }}</div>
+                  {% if profile.approved_at %}<div class="cell-sub">Approved {{ profile.approved_at|date:"d M Y" }}</div>{% endif %}
+                </td>
+                <td class="small">
+                  {% if profile.status == "approved" %}
+                    <span class="badge badge-green">Approved</span>
+                  {% elif profile.status == "pending" %}
+                    <span class="badge badge-amber">Pending approval</span>
+                  {% elif profile.status == "suspended" %}
+                    <span class="badge badge-red">Suspended</span>
+                  {% else %}
+                    <span class="badge badge-gray">Rejected</span>
+                  {% endif %}
+                  {% if profile.reviewed_at %}
+                  <div class="cell-sub">Reviewed {{ profile.reviewed_at|date:"d M Y" }}{% if profile.reviewed_by %} by {{ profile.reviewed_by.username }}{% endif %}</div>
+                  {% endif %}
+                  {% if profile.review_note %}<div class="cell-sub">Note: {{ profile.review_note }}</div>{% endif %}
+                </td>
+                <td class="small nowrap">{{ profile.created_at|date:"d M Y" }}<div class="cell-sub">{{ profile.created_at|date:"h:i A" }}</div></td>
+                <td class="actions">
+                  <div class="row-forms">
+                    {% if profile.status == "pending" %}
+                      <form method="post" action="{% url 'manage:clinician_action' profile.pk 'approve' %}" data-confirm="Approve this clinician? They will be able to sign in immediately.">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ next }}">
+                        <button class="btn btn-primary btn-sm" type="submit">Approve</button>
+                      </form>
+                      <form method="post" action="{% url 'manage:clinician_action' profile.pk 'reject' %}" data-confirm="Reject this registration?">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ next }}">
+                        <input class="note-input" type="text" name="note" maxlength="255" placeholder="Note (optional)" aria-label="Note to include in the rejection email">
+                        <button class="btn btn-danger btn-sm" type="submit">Reject</button>
+                      </form>
+                    {% elif profile.status == "approved" %}
+                      <form method="post" action="{% url 'manage:clinician_action' profile.pk 'suspend' %}" data-confirm="Suspend this clinician? Any open session is closed and their session report is emailed.">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ next }}">
+                        <input class="note-input" type="text" name="note" maxlength="255" placeholder="Reason (optional)" aria-label="Note for suspension">
+                        <button class="btn btn-danger btn-sm" type="submit">Suspend</button>
+                      </form>
+                    {% elif profile.status == "suspended" %}
+                      <form method="post" action="{% url 'manage:clinician_action' profile.pk 'reinstate' %}" data-confirm="Reinstate this clinician? They will be able to sign in again.">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ next }}">
+                        <button class="btn btn-primary btn-sm" type="submit">Reinstate</button>
+                      </form>
+                    {% elif profile.status == "rejected" %}
+                      <form method="post" action="{% url 'manage:clinician_action' profile.pk 'approve' %}" data-confirm="Approve this previously rejected clinician? They will be able to sign in.">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ next }}">
+                        <button class="btn btn-primary btn-sm" type="submit">Approve</button>
+                      </form>
+                    {% endif %}
+                  </div>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {% else %}
+      <div class="card-body">
+        <div class="empty-state">
+          {% if status or clinic_id %}
+            No clinicians match these filters. <a href="{% url 'manage:clinicians' %}">Show all clinicians</a>.
+          {% else %}
+            No clinicians yet. Clinicians can <a href="{% url 'accounts:clinician_register' %}" target="_blank" rel="noopener">register from the public site</a>,
+            or you can <a href="{% url 'manage:clinician_new' %}">add one directly</a>.
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}
