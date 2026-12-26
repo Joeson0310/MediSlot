@@ -112,10 +112,16 @@ ASGI_APPLICATION = "clinicbook.asgi.application"
 # ---------------------------------------------------------------------------
 # Database (SQLite: the database stays small because old records are purged)
 # ---------------------------------------------------------------------------
+# DATABASE_PATH lets the admin device keep its data on a separate disk/folder
+# (absolute, or relative to the project folder).
+_database_path = Path(os.getenv("DATABASE_PATH") or "db.sqlite3")
+if not _database_path.is_absolute():
+    _database_path = BASE_DIR / _database_path
+
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+        "NAME": str(_database_path),
         "OPTIONS": {"timeout": 20},
     }
 }
@@ -164,12 +170,17 @@ STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
 }
-WHITENOISE_MAX_AGE = 60 * 60 * 24 * 7
+# Static URLs are unhashed, so keep the browser cache short enough that CSS/JS
+# updates reach installed PWAs quickly (they still work offline via the SW cache).
+WHITENOISE_MAX_AGE = env_int("WHITENOISE_MAX_AGE", 300)
 
 # ---------------------------------------------------------------------------
 # Email & SMS
 # ---------------------------------------------------------------------------
-OUTBOX_DIR = BASE_DIR / "outbox"
+_outbox_dir = Path(os.getenv("OUTBOX_DIR") or "outbox")
+if not _outbox_dir.is_absolute():
+    _outbox_dir = BASE_DIR / _outbox_dir
+OUTBOX_DIR = _outbox_dir
 
 EMAIL_BACKEND = os.getenv(
     "EMAIL_BACKEND",

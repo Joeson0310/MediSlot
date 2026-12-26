@@ -4,6 +4,7 @@ from datetime import timedelta
 from pathlib import Path
 from unittest.mock import patch
 
+from django.conf import settings
 from django.core import mail
 from django.core.cache import cache
 from django.test import TestCase, TransactionTestCase, override_settings
@@ -363,3 +364,45 @@ class RetentionPurgeTests(TransactionTestCase):
         self.assertIn("nothing to purge", summary)
         self.assertTrue(Appointment.objects.filter(pk=appt.pk).exists())
         self.assertTrue(AuditEvent.objects.filter(pk=event.pk).exists())
+
+
+class PwaTests(TestCase):
+    def test_manifest_is_served_and_installable(self):
+        resp = self.client.get("/manifest.webmanifest")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("application/manifest+json", resp["Content-Type"])
+        data = json.loads(resp.content)
+        self.assertEqual(data["start_url"], "/")
+        self.assertEqual(data["scope"], "/")
+        self.assertEqual(data["display"], "standalone")
+        self.assertEqual(data["name"], settings.PLATFORM_NAME)
+        sources = {icon["src"] for icon in data["icons"]}
+        self.assertIn("/static/icons/icon-192.png", sources)
+        self.assertIn("/static/icons/icon-512.png", sources)
+        self.assertTrue(any(icon.get("purpose") == "maskable" for icon in data["icons"]))
+        for src in sources:
+            self.assertTrue((settings.BASE_DIR / src.lstrip("/")).is_file(), src)
+
+    def test_service_worker_is_served_at_root_scope(self):
+        resp = self.client.get("/sw.js")
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp["Content-Type"].startswith("application/javascript"))
+        self.assertEqual(resp["Service-Worker-Allowed"], "/")
+        self.assertIn("no-cache", resp["Cache-Control"])
+        body = resp.content.decode("utf-8")
+        self.assertIn("medislot-", body)
+        self.assertIn('request.mode === "navigate"', body)
+        # Only GET requests are intercepted, and clinical/HTML responses are never cached.
+        self.assertIn('request.method !== "GET"', body)
+        self.assertNotIn("cache.put(request, response)", body)
+
+    def test_pages_link_manifest_and_install_banner(self):
+        resp = self.client.get(reverse("core:home"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'rel="manifest" href="/manifest.webmanifest"')
+        self.assertContains(resp, 'name="theme-color"')
+        self.assertContains(resp, 'rel="apple-touch-icon"')
+        self.assertContains(resp, 'name="apple-mobile-web-app-capable"')
+        self.assertContains(resp, "data-pwa-banner")
+        self.assertContains(resp, "data-pwa-install")
+        self.assertContains(resp, "/static/js/app.js")

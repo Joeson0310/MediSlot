@@ -73,6 +73,70 @@ DJANGO_SECRET_KEY=<long random value>
 
 Notes: `waitress` strips `X-Forwarded-Proto` unless the local tunnel is trusted (`--trusted-proxy=127.0.0.1 --trusted-proxy-headers=x-forwarded-proto`) — without it `SECURE_SSL_REDIRECT` loops. The Quick Tunnel URL changes on each run (update `BASE_URL` and restart); the PC must stay on; `/dev/outbox/` returns 404; change any demo passwords before sharing the URL. `manage.py test` automatically disables HTTPS-only redirects/cookies so the suite still runs over `http://testserver`.
 
+## Admin-device hub + installable web app (PWA)
+
+MediSlot can run as a **self-hosted hub**: an always-on administrator PC/mini PC runs the web app (Waitress), the scheduler, SQLite and backups, and a Cloudflare Tunnel publishes it at a stable HTTPS URL. Patients can book from anywhere; nothing is hosted on a large cloud app platform and no patient/clinician data leaves the admin device.
+
+### 1. Stable public URL (Cloudflare Named Tunnel)
+
+A Quick Tunnel (above) is only for demos — its URL changes and expires. For real use, add a domain to Cloudflare (free plan is fine) and create a named tunnel:
+
+```powershell
+cloudflared tunnel login
+cloudflared tunnel create medislot-hub
+cloudflared tunnel route dns medislot-hub clinic.yourdomain.com
+# copy scripts\cloudflared-config.example.yml to %USERPROFILE%\.cloudflared\config.yml
+# and fill in the tunnel UUID + credentials path it printed
+cloudflared tunnel run medislot-hub        # test
+cloudflared service install                # run elevated: always-on Windows service
+```
+
+Then set in `.env` and restart web + scheduler:
+
+```dotenv
+BASE_URL=https://clinic.yourdomain.com
+DJANGO_ALLOWED_HOSTS=clinic.yourdomain.com,localhost,127.0.0.1,[::1]
+CSRF_TRUSTED_ORIGINS=https://clinic.yourdomain.com
+TRUST_PROXY_HEADERS=true
+DJANGO_DEBUG=false
+DEV_OUTBOX_VIEW=false
+SECURE_SSL_REDIRECT=true
+SECURE_HSTS_SECONDS=31536000
+```
+
+### 2. Run the hub on the admin device
+
+```powershell
+.\.venv\Scripts\python.exe manage.py collectstatic --noinput
+powershell -ExecutionPolicy Bypass -File scripts\start_hub.ps1            # Waitress + scheduler
+powershell -ExecutionPolicy Bypass -File scripts\start_hub.ps1 -Tunnel    # + Quick Tunnel (testing only)
+```
+
+Auto-start at logon + nightly backup (run elevated once):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\register_hub_tasks.ps1
+```
+
+This registers **MediSlot Web** (Waitress on `127.0.0.1:8000`, 8 threads, trusted local proxy headers), **MediSlot Scheduler** (`run_scheduler`) and **MediSlot Backup** (daily 02:00). Check the browser from another network; reboot the PC once to confirm the URL comes back.
+
+Backups use SQLite's online backup API, integrity-check at each run, and keep the last 30 copies in `backups\` (gitignored; may contain patient data — copy them to a USB/second disk too):
+
+```powershell
+.\.venv\Scripts\python.exe scripts\backup_db.py --keep 30
+```
+
+Set `DATABASE_PATH` / `OUTBOX_DIR` in `.env` if you want the data on a dedicated folder or disk. Keep the PC on mains power (UPS recommended) — if it sleeps or loses internet, public booking stops.
+
+### 3. Installable app (PWA)
+
+The site is installable straight from a browser (Android Chrome/Edge: address-bar install icon or the in-app banner; iPhone/iPad Safari: **Share → Add to Home Screen**). There is no app-store build and no separate backend:
+
+- `/manifest.webmanifest` — app name, standalone display, theme colour, 192/512 + maskable icons, Apple touch icon.
+- `/sw.js` — service worker registered at root scope. It is **network-first**: only public static assets (`/static/css`, `/static/js`, icons) are cached as an offline fallback. Pages, booking/OTP forms, login, admin, records and PDFs are **never cached**. Offline navigation shows a plain "You're offline" page; booking always needs the network.
+- Mobile layout: scrollable primary nav, full-width forms/tables inside horizontal scrollers, 16px inputs (no iOS zoom), larger touch targets.
+- When updating CSS/JS after a release, restart/reload is enough — static cache is 5 minutes (`WHITENOISE_MAX_AGE`), and the service worker re-fetches static files network-first.
+
 ### Development outbox (no SMTP/SMS needed)
 
 In development (`DEBUG=True`) all email and SMS traffic is written to `./outbox/`:
@@ -192,6 +256,12 @@ Copy `.env.example` to `.env`. The most important variables:
 | `SMS_BACKEND` | `core.sms.OutboxSMSBackend` | Optional SMS notices: `OutboxSMSBackend` (no real sends), `TwilioSMSBackend` or `HttpSMSBackend` |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` | — | Twilio SMS |
 | `SMS_HTTP_URL`, `SMS_HTTP_API_KEY`, `SMS_HTTP_SENDER`, `SMS_SENDER_ID` | — | Generic HTTP SMS gateway (JSON POST `{"to", "message", "sender"}`) |
+| `DATABASE_PATH` | `db.sqlite3` | SQLite file location (absolute, or relative to the project) |
+| `OUTBOX_DIR` | `outbox` | Outbox folder location |
+| `TRUST_PROXY_HEADERS` | `false` | Trust `X-Forwarded-Proto: https` from Cloudflare Tunnel / TLS proxy |
+| `SECURE_SSL_REDIRECT` | `false` | Redirect HTTP → HTTPS (leave `false` for local dev) |
+| `SECURE_HSTS_SECONDS` | `0` | HSTS max-age (e.g. `31536000` in production) |
+| `WHITENOISE_MAX_AGE` | `300` | Browser cache lifetime for unhashed static files |
 
 ### Moving to real email (required) / SMS (optional)
 
@@ -220,12 +290,13 @@ TWILIO_FROM_NUMBER=+1…
 
 ### Production checklist
 
-- Set `DJANGO_DEBUG=false`, a strong `DJANGO_SECRET_KEY`, real `DJANGO_ALLOWED_HOSTS`, `BASE_URL`, `CSRF_TRUSTED_ORIGINS`, and `SECURE_SSL_REDIRECT=true` behind HTTPS.
+- Set `DJANGO_DEBUG=false`, a strong `DJANGO_SECRET_KEY`, real `DJANGO_ALLOWED_HOSTS`, `BASE_URL`, `CSRF_TRUSTED_ORIGINS`, `TRUST_PROXY_HEADERS=true` (behind the tunnel/proxy) and `SECURE_SSL_REDIRECT=true`.
 - Use a persistent cache (Redis/Memcached) for rate limits when running multiple processes — the default `LocMemCache` is per-process.
-- Run `manage.py collectstatic` and serve `staticfiles/` from the web server.
-- Run `manage.py run_scheduler` as a supervised background process.
+- Run `manage.py collectstatic` and serve `staticfiles/` (Waitress + WhiteNoise does this).
+- Run `manage.py run_scheduler` as a supervised background process (`register_hub_tasks.ps1` does this on Windows).
 - Keep `DEV_OUTBOX_VIEW=false` so `/dev/outbox/` is not served.
-- Back up SQLite (or switch `DATABASES` to a server database) according to your policy — remembering that the platform intentionally keeps only recent data.
+- Replace the demo seed with real accounts (`create_admin`, admin-created clinicians) and rotate any credentials shared during setup.
+- Back up SQLite regularly (`scripts\backup_db.py`; copy `backups\` off the device too) — remembering that the platform intentionally keeps only recent data.
 
 ---
 
@@ -250,14 +321,14 @@ Every run is recorded in `core.JobRun` and shown on the admin dashboard (`/manag
 .\.venv\Scripts\python.exe manage.py test
 ```
 
-The suite (63 tests) covers:
+The suite (66 tests) covers:
 
 - `booking/tests.py` — full book → OTP → confirm → calendar → cancel flow, mandatory/optional fields, slot holding and database uniqueness, hold expiry, resend cooldown/limits, invalid cancel tokens, public pages.
 - `accounts/tests.py` — clinician registration + admin approval/rejection/suspension/reinstatement, direct add, login lockout, stale-session handling, public pages, dev outbox toggle.
 - `consultations/tests.py` — check-in rules, consultation validation/saving, patient PDF email + link permissions/expiry/scoping, failure + retry delivery, end-shift session report PDF and landing page, stale session auto-close, cross-clinician isolation.
 - `audit/tests.py` — per-clinic + platform digest grouping, recipient lists, failure retention/retry, no-recipient skipping, purge rules.
 - `portal/tests.py` — admin access control, dashboard stats/jobs/badges, clinic CRUD + public visibility, clinician filters/actions, appointments filters/pagination/admin cancel, audit log filter + send-now (success and failure).
-- `core/tests.py` — signed tokens, outbox email/SMS backends and dev outbox serving attachments, job runner scheduling/retry intervals, 72-hour retention purge + VACUUM.
+- `core/tests.py` — signed tokens, outbox email/SMS backends and dev outbox serving attachments, job runner scheduling/retry intervals, 72-hour retention purge + VACUUM, PWA manifest + service worker + install banner.
 
 Tests use in-memory email/SMS backends and never touch `db.sqlite3` or `./outbox/`.
 
@@ -281,12 +352,19 @@ audit/               AuditEvent, digest builder/sender, purge
 portal/              Administrator dashboard, audit log, send-now views (/manage/)
 templates/           Server-rendered templates (public, clinician portal, admin, records)
 static/              Hand-written CSS and small JS (no external CDN dependencies)
+static/js/sw.js      PWA service worker (network-first; caches public static assets only)
+static/icons/        Generated app icons (scripts/make_icons.py)
+scripts/             Hub operations: start_hub.ps1, run_web/run_scheduler.ps1,
+                     register_hub_tasks.ps1, backup_db.py, make_icons.py,
+                     cloudflared-config.example.yml
 outbox/              Generated at runtime in development (gitignored)
+backups/             SQLite backups from backup_db.py (gitignored)
 ```
 
 ## Notes & design choices
 
-- **No external frontend dependencies**: plain server-rendered Django templates, one CSS file and a small progressive-enhancement JS file (flash auto-dismiss, confirm dialogs, OTP digit filtering/auto-submit, hold countdown). Works fully offline.
+- **No external frontend dependencies**: plain server-rendered Django templates, one CSS file and a small progressive-enhancement JS file (flash auto-dismiss, confirm dialogs, OTP digit filtering/auto-submit, hold countdown, PWA install prompt). Works fully offline.
+- **Installable web app, not a native app**: the PWA shares the exact same Django views and keeps patient data out of browser caches — the service worker caches only public static assets.
 - **Patients are not users**: no accounts or passwords for patients; identity is proven per booking with an email OTP, and records are accessed through signed, expiring capability links.
 - **Suspended/rejected accounts**: deactivated immediately; any stale browser session is cleared on the next sign-in attempt or clinician request, and open sessions are finalised with a report.
 - **Append-only consultation**: once saved, a consultation cannot be edited through the UI (audit-friendly). The PDF is regenerated from the stored record until retention purges it.

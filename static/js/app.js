@@ -94,3 +94,87 @@
     });
   });
 })();
+
+/* Progressive Web App: service worker registration + install prompt.
+ * The service worker only caches public static assets; pages, records and
+ * PDFs always come from the network. */
+(function () {
+  "use strict";
+
+  if ("serviceWorker" in navigator && window.isSecureContext) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(function () {});
+    });
+  }
+
+  var banner = document.querySelector("[data-pwa-banner]");
+  if (!banner) return;
+
+  var isStandalone =
+    (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+    window.navigator.standalone === true;
+  if (isStandalone) {
+    banner.hidden = true;
+    return;
+  }
+
+  var installBtn = banner.querySelector("[data-pwa-install]");
+  var dismissBtn = banner.querySelector("[data-pwa-dismiss]");
+  var hint = banner.querySelector("[data-pwa-hint]");
+  var deferredPrompt = null;
+  var STORAGE_KEY = "medislot.pwa.dismissed";
+  var dismissed = false;
+  try {
+    dismissed = window.localStorage.getItem(STORAGE_KEY) === "1";
+  } catch (e) {}
+
+  var show = function () {
+    if (!dismissed) banner.hidden = false;
+  };
+  var hide = function () {
+    banner.hidden = true;
+  };
+
+  window.addEventListener("beforeinstallprompt", function (event) {
+    event.preventDefault();
+    deferredPrompt = event;
+    if (installBtn) installBtn.hidden = false;
+    show();
+  });
+
+  // iOS Safari doesn't support beforeinstallprompt: show manual steps instead.
+  var isIos = /iphone|ipad|ipod/i.test(navigator.userAgent || "");
+  if (isIos) {
+    if (installBtn) installBtn.hidden = true;
+    if (hint) hint.textContent = "Tap the Share button, then choose \u201cAdd to Home Screen\u201d.";
+    show();
+  }
+
+  if (installBtn) {
+    installBtn.addEventListener("click", function () {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      if (deferredPrompt.userChoice && deferredPrompt.userChoice.then) {
+        deferredPrompt.userChoice.then(function () {
+          deferredPrompt = null;
+          hide();
+        });
+      }
+    });
+  }
+
+  if (dismissBtn) {
+    dismissBtn.addEventListener("click", function () {
+      dismissed = true;
+      try {
+        window.localStorage.setItem(STORAGE_KEY, "1");
+      } catch (e) {}
+      hide();
+    });
+  }
+
+  window.addEventListener("appinstalled", function () {
+    deferredPrompt = null;
+    hide();
+  });
+})();

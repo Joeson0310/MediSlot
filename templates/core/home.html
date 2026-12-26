@@ -10,7 +10,7 @@
       <p class="lead">
         Choose a clinic and a time that suits you, verify your email with a one-time code,
         and meet your clinician. After the consultation, your prescription, advice and notes arrive in your
-        inbox — no patient login, no app to install.
+        inbox — no patient login, and you can install it on your phone like an app if you like.
       </p>
       <div class="hero-cta">
         <a class="btn btn-primary btn-lg" href="{% url 'booking:clinic_list' %}">Book an appointment</a>
@@ -45,7 +45,7 @@
       </div>
       <div class="alert alert-info" style="padding:9px 12px;font-size:.82rem">
         <span class="alert-icon">i</span>
-        <div>We email and text you a 6-digit code to confirm.</div>
+        <div>We email you a 6-digit code to confirm your booking.</div>
       </div>
       <div class="hero-flow">
         <span class="pill">Book</span><span class="arrow">→</span>
@@ -91,6 +91,7 @@
           <span class="badge badge-teal mb-1">For patients</span>
           <h3 class="mt-1">No login. No approval.</h3>
           <p class="muted small mb-0">Just your name, mobile number and email — your email verified by OTP. Your consultation PDF is emailed to you and downloadable from the web for {{ DATA_RETENTION_HOURS }} hours.</p>
+          <p class="muted small mb-0" style="margin-top:8px">Install MediSlot from your browser for home-screen access.</p>
         </div>
         <div>
           <span class="badge badge-blue mb-1">For clinicians</span>

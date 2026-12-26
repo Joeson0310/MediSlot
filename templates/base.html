@@ -2,9 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}{{ PLATFORM_NAME }} — Clinic appointments made simple{% endblock %}</title>
   <meta name="description" content="Book clinic appointments, verify with OTP and receive your consultation record as a PDF.">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="{{ PLATFORM_NAME }}">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="{% url 'core:manifest' %}">
+  <link rel="icon" type="image/png" sizes="32x32" href="{% static 'icons/favicon-32.png' %}">
+  <link rel="apple-touch-icon" href="{% static 'icons/apple-touch-icon.png' %}">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230f766e'/%3E%3Cpath d='M10 5h4v5h5v4h-5v5h-4v-5H5v-4h5z' fill='white'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   {% block extra_head %}{% endblock %}
@@ -60,6 +68,17 @@
   </div>
 </footer>
 {% endblock %}
+
+<div class="pwa-banner" data-pwa-banner hidden role="region" aria-label="Install the {{ PLATFORM_NAME }} app">
+  <div class="pwa-banner-text">
+    <strong>Install {{ PLATFORM_NAME }} on this device</strong>
+    <span data-pwa-hint>Open it from your home screen and book appointments like an app.</span>
+  </div>
+  <div class="btn-row">
+    <button type="button" class="btn btn-primary btn-sm" data-pwa-install hidden>Install app</button>
+    <button type="button" class="btn btn-outline btn-sm" data-pwa-dismiss>Not now</button>
+  </div>
+</div>
 
 <script src="{% static 'js/app.js' %}" defer></script>
 </body>

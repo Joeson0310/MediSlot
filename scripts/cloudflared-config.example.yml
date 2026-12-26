@@ -1,0 +1,29 @@
+# Example named Cloudflare Tunnel config for the MediSlot admin-device hub.
+# Copy to %USERPROFILE%\.cloudflared\config.yml and replace the placeholders.
+#
+# Setup (once):
+#   cloudflared tunnel login
+#   cloudflared tunnel create medislot-hub
+#   cloudflared tunnel route dns medislot-hub clinic.yourdomain.com
+#   # copy this file to %USERPROFILE%\.cloudflared\config.yml and fill in the
+#   # tunnel UUID + credentials file path printed by "tunnel create"
+#   cloudflared tunnel run medislot-hub                 # test it
+#   cloudflared service install                         # (elevated) always-on service
+#
+# Then set in .env and restart web + scheduler:
+#   BASE_URL=https://clinic.yourdomain.com
+#   DJANGO_ALLOWED_HOSTS=clinic.yourdomain.com,localhost,127.0.0.1,[::1]
+#   CSRF_TRUSTED_ORIGINS=https://clinic.yourdomain.com
+#   TRUST_PROXY_HEADERS=true
+#   DJANGO_DEBUG=false
+#   DEV_OUTBOX_VIEW=false
+#   SECURE_SSL_REDIRECT=true
+#   SECURE_HSTS_SECONDS=31536000
+
+tunnel: REPLACE-WITH-TUNNEL-UUID
+credentials-file: C:\Users\REPLACE-WITH-WINDOWS-USER\.cloudflared\REPLACE-WITH-TUNNEL-UUID.json
+
+ingress:
+  - hostname: clinic.yourdomain.com
+    service: http://127.0.0.1:8000
+  - service: http_status:404

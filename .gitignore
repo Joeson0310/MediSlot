@@ -18,6 +18,9 @@ logs/
 # Local development outbox (emails, SMS, generated PDFs)
 outbox/
 
+# Local database backups (may contain patient data)
+backups/
+
 # IDE / OS
 .idea/
 .vscode/
